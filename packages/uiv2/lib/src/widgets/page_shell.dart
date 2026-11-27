@@ -98,9 +98,18 @@ class PageHead extends StatelessWidget {
     final narrow = width < UiV2Breakpoints.wide;
     final t = UiV2Theme.of(context);
 
+    final subBlock = sub != null && sub!.isNotEmpty
+        ? ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Text(
+              sub!,
+              style: UiV2Text.bodyDim.copyWith(color: t.textDim),
+            ),
+          )
+        : null;
+
     final titleBlock = Column(
-      crossAxisAlignment:
-          narrow ? CrossAxisAlignment.start : CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
@@ -108,26 +117,22 @@ class PageHead extends StatelessWidget {
           style: (compact ? UiV2Text.sectionTitle : UiV2Text.pageTitle)
               .copyWith(color: t.text),
         ),
-        if (sub != null && sub!.isNotEmpty) ...[
+        if (subBlock != null) ...[
           const SizedBox(height: UiV2Spacing.s2),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: Text(
-              sub!,
-              style: UiV2Text.bodyDim.copyWith(color: t.textDim),
-            ),
-          ),
+          subBlock,
         ],
       ],
     );
 
     if (narrow) {
+      // 手机端标题已由页面顶栏承担：PageHead 只保留副标题/操作，避免双标题
+      if (subBlock == null && action == null) return const SizedBox.shrink();
       return Padding(
-        padding: const EdgeInsets.only(bottom: UiV2Spacing.s5),
+        padding: const EdgeInsets.only(bottom: UiV2Spacing.s4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            titleBlock,
+            if (subBlock != null) subBlock,
             if (action != null) ...[
               const SizedBox(height: UiV2Spacing.s4),
               action!,

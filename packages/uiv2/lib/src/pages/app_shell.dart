@@ -21,6 +21,7 @@ import '../components/rows.dart';
 import '../design/icons.dart';
 import '../design/tokens.dart';
 import '../providers/providers.dart';
+import '../components/now_playing_flow.dart';
 import '../route/drag_back.dart';
 import '../router.dart';
 
@@ -138,7 +139,7 @@ class _UiV2AppShellState extends ConsumerState<UiV2AppShell> {
               wide || !kRootMobile.contains(nav.current.name),
         ),
         if (!wide && kRootMobile.contains(nav.current.name))
-          const UiV2TabBar(),
+          const _PushedTabBar(),
       ],
     );
 
@@ -229,6 +230,31 @@ class _FloatBack extends StatelessWidget {
         semanticLabel: '返回',
         onTap: onTap,
       ),
+    );
+  }
+}
+
+
+/// 底部 Tab：随播放页展开进度整体下移
+class _PushedTabBar extends ConsumerWidget {
+  const _PushedTabBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final flow = ref.watch(nowPlayingFlowProvider);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return ListenableBuilder(
+      listenable: flow,
+      builder: (context, _) {
+        final offset = flow.value * (UiV2Metrics.tabBarHeight + bottomInset);
+        return Transform.translate(
+          offset: Offset(0, offset),
+          child: IgnorePointer(
+            ignoring: flow.value > 0.1,
+            child: const UiV2TabBar(),
+          ),
+        );
+      },
     );
   }
 }

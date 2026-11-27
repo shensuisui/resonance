@@ -46,7 +46,6 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
 
   @override
   Widget build(BuildContext context) {
-    // 外部布尔状态（按钮/返回）驱动动画；拖拽期间让手势自己控制，不被弹回
     ref.listen(nowPlayingProvider, (previous, next) {
       if (_flow.dragging) return;
       next ? _flow.open() : _flow.close();
@@ -59,38 +58,77 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
         final open = ref.read(nowPlayingProvider);
         if (v <= 0 && !open) return const SizedBox.shrink();
         final size = MediaQuery.sizeOf(context);
-        final full = Offset.zero & size;
+        final t = UiV2Theme.of(context);
+        final loaded = ref.watch(currentSongProvider) != null;
         final bar = _flow.barRect ??
-            Rect.fromLTWH(
+            Rect.fromLTRB(
               0,
               size.height - UiV2Metrics.playerBarHeight,
               size.width,
-              UiV2Metrics.playerBarHeight,
+              size.height,
             );
-        final rect = Rect.lerp(bar, full, v)!;
+        // 卡片只向上长高 + 底边跟着 Tab 让位向下；不对内容做缩放
+        final top = bar.top * (1 - v);
+        final bottom = bar.bottom + (size.height - bar.bottom) * v;
+        final radius = 28.0 * (1 - v);
+        final contentT = loaded ? ((v - 0.05) / 0.5).clamp(0.0, 1.0) : 0.0;
+
         return Positioned.fill(
           child: Stack(
             children: [
+              // 背景：实时模糊 + 压暗（背后 shell 仍活着）
               if (v < 1)
                 Positioned.fill(
-                  child: IgnorePointer(
-                    child: Opacity(
-                      opacity: (0.25 * v).clamp(0.0, 0.25),
-                      child: const ColoredBox(color: Colors.black),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(
+                      sigmaX: 18 * v,
+                      sigmaY: 18 * v,
+                    ),
+                    child: ColoredBox(
+                      color: Colors.black.withValues(alpha: 0.32 * v),
                     ),
                   ),
                 ),
-              Positioned.fromRect(
-                rect: rect,
+              Positioned(
+                left: 0,
+                right: 0,
+                top: top,
+                height: bottom - top,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular((1 - v) * 18),
-                  child: FittedBox(
-                    fit: BoxFit.fill,
-                    child: SizedBox(
-                      width: size.width,
-                      height: size.height,
-                      child: const UiV2NowPlayingScreen(),
-                    ),
+                  borderRadius: BorderRadius.circular(radius),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(
+                        color: Color.lerp(t.surface, t.bg, v.clamp(0.0, 1.0))!,
+                      ),
+                      // 内容按最终尺寸布局、顶部对齐裁切；卡片长高是“揭示”，
+                      // 不是 FittedBox 整页拉伸，避免文字/控件变形。
+                      OverflowBox(
+                        alignment: Alignment.topCenter,
+                        minHeight: 0,
+                        maxHeight: size.height,
+                        child: SizedBox(
+                          width: size.width,
+                          height: size.height,
+                          child: Opacity(
+                            opacity: loaded ? contentT : 0,
+                            child: const UiV2NowPlayingScreen(),
+                          ),
+                        ),
+                      ),
+                      if (!loaded)
+                        OverflowBox(
+                          alignment: Alignment.topCenter,
+                          minHeight: 0,
+                          maxHeight: size.height,
+                          child: SizedBox(
+                            width: size.width,
+                            height: size.height,
+                            child: _NowPlayingSkeleton(progress: v),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -98,6 +136,88 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
           ),
         );
       },
+    );
+  }
+}
+
+/// 播放页骨架（仅数据未就绪时显示）
+class _NowPlayingSkeleton extends StatelessWidget {
+  final double progress;
+  const _NowPlayingSkeleton({required this.progress});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = UiV2Theme.of(context);
+    Widget box(double w, double h, {double r = 8}) => Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(
+            color: t.surface3.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(r),
+          ),
+        );
+    return ColoredBox(
+      color: t.bg,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: t.surface3.withValues(alpha: 0.55),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text('正在播放',
+                      style: UiV2Text.topBarTitle.copyWith(color: t.textDim)),
+                  const Spacer(),
+                  box(36, 36, r: 10),
+                  const SizedBox(width: 8),
+                  box(36, 36, r: 10),
+                ],
+              ),
+              const SizedBox(height: 28),
+              Expanded(
+                child: LayoutBuilder(builder: (context, c) {
+                  final side = c.maxWidth.clamp(0.0, c.maxHeight);
+                  return Align(
+                    alignment: Alignment.topCenter,
+                    child: Container(
+                      width: side,
+                      height: side,
+                      decoration: BoxDecoration(
+                        color: t.surface2,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      alignment: Alignment.center,
+                      child: UiV2Icon(UiV2Icons.note,
+                          size: side * 0.16, color: t.textMute),
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(height: 28),
+              Align(alignment: Alignment.centerLeft, child: box(220, 22)),
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerLeft, child: box(150, 16)),
+              const SizedBox(height: 26),
+              box(double.infinity, 4, r: 2),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [box(56, 56, r: 28), box(72, 72, r: 36), box(56, 56, r: 28)],
+              ),
+              const SizedBox(height: 18),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

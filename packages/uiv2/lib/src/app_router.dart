@@ -172,21 +172,35 @@ Offset subPageSlideFrom(double width) => width >= UiV2Breakpoints.wide
 Page<void> _subPage(BuildContext context, GoRouterState state, Widget child) =>
     pageFor<void>(
       context: context,
-      child: _withMobileChrome(context, child),
+      child: _withMobileChrome(context, state, child),
       key: state.pageKey,
       name: state.name,
     );
 
 /// 窄屏把顶栏下沉进页面（随页面转场）；宽屏保持页面自带大标题
-Widget _withMobileChrome(BuildContext context, Widget child) =>
-    isMobileViewFor(context) ? UiV2MobilePageChrome(child: child) : child;
+///
+/// 路由身份（name/param）在这里冻结后传进页面顶栏：转场中新旧页各用各的，
+/// 不会因为全局 nav.current 变化让离场页冒出返回键/空标题。
+Widget _withMobileChrome(
+  BuildContext context,
+  GoRouterState state,
+  Widget child,
+) {
+  if (!isMobileViewFor(context)) return child;
+  final entry = navEntryFromUri(state.uri);
+  return UiV2MobilePageChrome(
+    routeName: entry.name,
+    routeParam: entry.param,
+    child: child,
+  );
+}
 
 /// 一级页：首屏零时长
 Page<void> _rootPage(BuildContext context, GoRouterState state, Widget child) =>
     RootPage<void>(
       key: state.pageKey,
       name: state.name,
-      child: _withMobileChrome(context, child),
+      child: _withMobileChrome(context, state, child),
     );
 
 /// 错误页也必须走同一种 Route，避免那一段退化为默认 Material 转场
@@ -194,7 +208,7 @@ Page<void> _errorPage(BuildContext context, GoRouterState state) => pageFor<void
       context: context,
       key: state.pageKey,
       name: state.name,
-      child: _withMobileChrome(context, const _RouteErrorPage()),
+      child: _withMobileChrome(context, state, const _RouteErrorPage()),
     );
 
 class _RouteErrorPage extends StatelessWidget {

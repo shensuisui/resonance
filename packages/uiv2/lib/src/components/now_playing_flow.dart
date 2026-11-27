@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/tokens.dart';
@@ -29,14 +30,30 @@ class NowPlayingFlow extends ChangeNotifier {
   /// 是否已展开
   bool get isOpen => value > 0.5;
 
-  /// 展开
-  void open() {
-    _controller?.animateTo(1, duration: UiV2Motion.d3, curve: UiV2Motion.enter);
-  }
+  /// 展开（velocity 为控制器单位/秒，可由手势速度换算）
+  void open({double velocity = 0}) => _animateTo(1, velocity: velocity);
 
   /// 收起
-  void close() {
-    _controller?.animateTo(0, duration: UiV2Motion.d3, curve: UiV2Motion.exit);
+  void close({double velocity = 0}) => _animateTo(0, velocity: velocity);
+
+  void _animateTo(double target, {double velocity = 0}) {
+    final c = _controller;
+    if (c == null) return;
+    if (velocity.abs() > 0.01) {
+      // 手势松手：用弹簧承接速度，避免固定曲线“断一下”
+      c.animateWith(SpringSimulation(
+        SpringDescription.withDampingRatio(mass: 1, stiffness: 220, ratio: 0.9),
+        c.value,
+        target,
+        velocity.clamp(-3.0, 3.0),
+      ));
+    } else {
+      c.animateTo(
+        target,
+        duration: UiV2Motion.d4,
+        curve: target == 1 ? UiV2Motion.enter : UiV2Motion.exit,
+      );
+    }
   }
 
   /// 直接设置进度（仅供测试/复位）
@@ -67,10 +84,12 @@ class NowPlayingFlow extends ChangeNotifier {
     dragging = false;
     final shouldOpen =
         velocity < -600 || (value > 0.5 && velocity <= 600);
+    // 把手指速度换成控制器速度：上滑为负 → 控制器正向；下滑为正 → 反向
+    final controllerVelocity = (-velocity / 600).clamp(-3.0, 3.0);
     if (shouldOpen) {
-      open();
+      open(velocity: controllerVelocity);
     } else {
-      close();
+      close(velocity: controllerVelocity);
     }
     return shouldOpen;
   }

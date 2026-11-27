@@ -45,9 +45,19 @@
 - 位置由 `locationFor(name, param, wide)` 选择；`layoutWideProvider` 由壳工程帧后写入；`navEntryFromUri` 兼容移动路径别名。
 - 测试：手机 liked/local 路由类型为 `CardPageRoute`、宽屏为 `RootPageRoute`；before/after 像素 diff 手机 0.06/0.07、大屏 0.01/0.01（页面内容无变化）。
 
-## 7. 播放条 → 播放页手势 morph
+## 7. 播放条 → 播放页手势 morph（视觉版）
 
 - 新增 `NowPlayingFlow`（AnimationController 0..1）：点击、播放条上滑、播放页下滑共用同一进度，可跟手、可撤回。
-- 播放条根节点带 GlobalKey，起手/点击时取全局 Rect；Overlay 用 `Rect.lerp(barRect, fullRect, t)` + `FittedBox` 做“播放条长成播放页”的 morph，收起反向。
-- 播放页下滑只在不可滚动区域生效（子滚动先赢手势竞技场），松手按 0.5 进度/±600px/s 判定开合。
-- 验证：模拟器 release 实测——播放条上滑展开到播放页（截图 morph_open.png）、顶部非滚动区下滑关闭回播放条（morph_closed2.png）；flow 单测覆盖跟手/阈值/撤回；uiv2 246 项全过。
+- Overlay 分四层统一由同一个 `v` 驱动：
+  1. **背景**：`BackdropFilter(sigma=18*v)` 实时模糊 + `0.32*v` 压暗，背后 shell 仍活着；
+  2. **卡片**：`top=bar.top*(1-v)`、`bottom=bar.bottom+(screenH-bar.bottom)*v`、圆角 `28*(1-v)`，只长高不拉伸内容；
+  3. **内容**：按最终尺寸布局、顶部对齐裁切（OverflowBox），不再 `FittedBox` 整页缩放；数据已就绪时随 `v` 淡入，未就绪显示骨架；
+  4. **底部 Tab**：`Transform.translate(0, v*(tabBarHeight+bottomInset))` 跟进度下移（`_PushedTabBar`）。
+- 松手用 `SpringSimulation` 承接手指速度（上滑正向、下滑反向），不再固定曲线“断一下”。
+- 验证：模拟器 release 截图（新播放页）；单测覆盖 flow 跟手/阈值/弹簧；AppBar 转场另见第 8 节。
+
+## 8. 页面顶栏身份冻结与标题策略（手机）
+
+- `UiV2MobilePageChrome` 不再读 `navProvider.current`，而是由 `app_router._withMobileChrome(context,state,child)` 传入本页 `routeName/routeParam`：push 转场中新旧页各用各的 showBack/title，离场页不会冒出目标页的返回键/空标题。
+- 标题策略：手机顶栏统一显示标题；`PageHead` 在窄屏隐藏大标题、只保留副标题/操作，避免双标题（桌面仍显示完整 PageHead）。
+- 回归测试：push 到设置页的转场中间，旧“我的”顶栏 `showBack == false` 且标题仍为“我的”。

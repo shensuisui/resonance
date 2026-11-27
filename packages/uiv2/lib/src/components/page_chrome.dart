@@ -9,58 +9,49 @@ import '../providers/providers.dart';
 import '../router.dart';
 import 'shell_parts.dart';
 
-/// 自带 PageHead 大标题的页面：顶栏不再重复显示标题
-const Set<String> kPageHeadRoutes = <String>{
-  'home',
-  'search',
-  'library',
-  'liked',
-  'local',
-  'recent',
-  'downloads',
-  'playlist',
-  'playlists',
-  'sources',
-  'subs',
-  'logs',
-  'settings',
-};
-
-/// 移动端页面标题（歌单详情用真实歌单名）
-final mobilePageTitleProvider = Provider<String>((ref) {
-  final entry = ref.watch(navProvider).current;
-  if (entry.name == 'playlist') {
-    final list = ref.watch(playlistsProvider).value ?? const <Playlist>[];
-    for (final p in list) {
-      if (p.id == entry.param) return p.name;
-    }
-  }
-  return titleOf(entry);
-});
-
-/// 窄屏页面外壳：顶栏 + 页面内容
+/// 页面级顶栏
 ///
-/// 顶栏放在这里（而不是应用外壳）后，它会跟页面一起被卡片推入/淡入，
-/// 不再出现「AppBar 瞬换、内容在动」的割裂。
+/// **路由身份必须由页面自己带着**，不能读全局 `navProvider.current`：
+/// push 转场时新旧两页同时挂载，如果都看全局当前页，离场页会被目标页的
+/// showBack/title 污染（表现为“我的页面 push 过程中冒出返回键”）。
 class UiV2MobilePageChrome extends ConsumerWidget {
+  /// 本页路由名（冻结）
+  final String routeName;
+
+  /// 本页路由参数（冻结）
+  final String routeParam;
+
   /// 页面内容
   final Widget child;
 
   /// 构造
-  const UiV2MobilePageChrome({super.key, required this.child});
+  const UiV2MobilePageChrome({
+    super.key,
+    required this.routeName,
+    this.routeParam = '',
+    required this.child,
+  });
+
+  /// 本页标题（歌单详情取真实歌单名）
+  String _title(WidgetRef ref) {
+    if (routeName == 'playlist') {
+      final list = ref.watch(playlistsProvider).value ?? const <Playlist>[];
+      for (final p in list) {
+        if (p.id == routeParam) return p.name;
+      }
+    }
+    return titleOf(NavEntry(routeName, routeParam));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final nav = ref.watch(navProvider);
-    final name = nav.current.name;
-    final hasPageHead = kPageHeadRoutes.contains(name);
-    final showBack = !kRootMobile.contains(name);
+    final showBack = !kRootMobile.contains(routeName);
     return Column(
       children: [
         UiV2TopBar(
-          title: hasPageHead ? '' : ref.watch(mobilePageTitleProvider),
+          title: _title(ref),
           showBack: showBack,
-          showTitle: !hasPageHead,
+          showTitle: true,
         ),
         Expanded(child: child),
       ],

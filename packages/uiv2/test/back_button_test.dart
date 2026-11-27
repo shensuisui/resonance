@@ -172,9 +172,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 700));
     expect(find.byType(UiV2TopBar), findsOneWidget);
+    // 标题策略：顶栏显示标题，PageHead 大标题在手机端隐藏
     expect(
       find.descendant(of: find.byType(UiV2TopBar), matching: find.text('设置')),
-      findsNothing,
+      findsOneWidget,
     );
     expect(find.text('设置'), findsOneWidget);
 
@@ -202,6 +203,27 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 700));
     expect(ModalRoute.of(tester.element(find.byType(LikedPage))), isA<RootPageRoute<void>>());
+  });
+
+  testWidgets('push 转场中：离场页顶栏保持自己的标题/返回键，不被目标页污染',
+      (tester) async {
+    await pumpApp(tester);
+    container.read(navProvider.notifier).go('profile');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+
+    // 进入设置页后只 pump 到转场中间：旧 profile 页还在树上
+    container.read(navProvider.notifier).go('settings');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+
+    final profileBar = tester
+        .widgetList<UiV2TopBar>(find.byType(UiV2TopBar))
+        .where((b) => b.title == '我的')
+        .toList();
+    expect(profileBar, isNotEmpty, reason: '转场中旧页顶栏应仍存在');
+    expect(profileBar.every((b) => b.showBack == false), isTrue,
+        reason: '我的是一级页，转场中不能冒出返回键');
   });
 
   testWidgets('一级页按返回：第一次只提示，两秒内第二次才退出', (tester) async {
