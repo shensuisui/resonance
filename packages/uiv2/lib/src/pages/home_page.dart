@@ -45,6 +45,7 @@ class HomePage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PageHead(
+            keepTitleOnMobile: true,
             title: '下午好，今天想听点什么？',
             sub: srcOn > 0
                 ? '已启用 $srcOn 个音乐源 · 手机与大屏同一套界面。'

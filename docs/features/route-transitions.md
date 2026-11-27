@@ -59,5 +59,5 @@
 ## 8. 页面顶栏身份冻结与标题策略（手机）
 
 - `UiV2MobilePageChrome` 不再读 `navProvider.current`，而是由 `app_router._withMobileChrome(context,state,child)` 传入本页 `routeName/routeParam`：push 转场中新旧页各用各的 showBack/title，离场页不会冒出目标页的返回键/空标题。
-- 标题策略：手机顶栏统一显示标题；`PageHead` 在窄屏隐藏大标题、只保留副标题/操作，避免双标题（桌面仍显示完整 PageHead）。
+- 标题策略：手机顶栏统一显示标题；`PageHead` 在窄屏隐藏大标题、只保留副标题/操作，避免双标题（桌面仍显示完整 PageHead）。首页问候语这类“内容性标题”用 `keepTitleOnMobile: true` 保留。
 - 回归测试：push 到设置页的转场中间，旧“我的”顶栏 `showBack == false` 且标题仍为“我的”。

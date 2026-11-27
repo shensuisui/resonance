@@ -24,6 +24,7 @@ import 'package:uiv2/src/design/theme.dart';
 import 'package:uiv2/src/pages/profile_page.dart';
 import 'package:uiv2/src/pages/settings_page.dart';
 import 'package:uiv2/src/components/shell_parts.dart';
+import 'package:uiv2/src/components/now_playing_flow.dart';
 import 'package:uiv2/src/pages/liked_page.dart';
 import 'package:uiv2/src/pages/local_page.dart';
 import 'package:uiv2/src/route/card_page.dart';
@@ -224,6 +225,24 @@ void main() {
     expect(profileBar, isNotEmpty, reason: '转场中旧页顶栏应仍存在');
     expect(profileBar.every((b) => b.showBack == false), isTrue,
         reason: '我的是一级页，转场中不能冒出返回键');
+  });
+
+  testWidgets('播放页进度打开时底部 Tab 随进度下移', (tester) async {
+    await pumpApp(tester);
+    final flow = container.read(nowPlayingFlowProvider);
+    flow.setValue(0.5);
+    await tester.pump();
+    final translations = tester
+        .widgetList<Transform>(find.ancestor(
+          of: find.byType(UiV2TabBar),
+          matching: find.byType(Transform),
+        ))
+        .map((w) => w.transform.getTranslation().y)
+        .where((y) => y > 0)
+        .toList();
+    expect(translations, isNotEmpty,
+        reason: '播放页进度 0.5 时 Tab 应有正向 y 位移');
+    flow.setValue(0);
   });
 
   testWidgets('一级页按返回：第一次只提示，两秒内第二次才退出', (tester) async {

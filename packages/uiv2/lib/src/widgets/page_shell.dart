@@ -83,6 +83,9 @@ class PageHead extends StatelessWidget {
   /// 紧凑标题（.page__head--compact，22px）
   final bool compact;
 
+  /// 手机端是否保留大标题（默认顶栏已显示标题，PageHead 只留副标题）
+  final bool keepTitleOnMobile;
+
   /// 构造页面头部
   const PageHead({
     super.key,
@@ -90,6 +93,7 @@ class PageHead extends StatelessWidget {
     this.sub,
     this.action,
     this.compact = false,
+    this.keepTitleOnMobile = false,
   });
 
   @override
@@ -125,20 +129,27 @@ class PageHead extends StatelessWidget {
     );
 
     if (narrow) {
-      // 手机端标题已由页面顶栏承担：PageHead 只保留副标题/操作，避免双标题
-      if (subBlock == null && action == null) return const SizedBox.shrink();
-      return Padding(
-        padding: const EdgeInsets.only(bottom: UiV2Spacing.s4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (subBlock != null) subBlock,
-            if (action != null) ...[
-              const SizedBox(height: UiV2Spacing.s4),
-              action!,
+      // 手机端标题已由页面顶栏承担：PageHead 只保留副标题/操作，避免双标题；
+      // 但欢迎语这类“内容性标题”用 keepTitleOnMobile 保留。
+      if (!keepTitleOnMobile) {
+        if (subBlock == null && action == null) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: UiV2Spacing.s4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (subBlock != null) subBlock,
+              if (action != null) ...[
+                const SizedBox(height: UiV2Spacing.s4),
+                action!,
+              ],
             ],
-          ],
-        ),
+          ),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.only(bottom: UiV2Spacing.s5),
+        child: titleBlock,
       );
     }
 
