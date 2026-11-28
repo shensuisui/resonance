@@ -28,6 +28,7 @@ dependencies:
     path: ../portable
   path: ^1.9.0
   path_provider: ^2.1.5
+  flutter_lyric: ^4.1.0
 
 dev_dependencies:
   flutter_test:
