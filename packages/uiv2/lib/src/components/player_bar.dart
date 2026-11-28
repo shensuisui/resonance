@@ -444,12 +444,16 @@ class UiV2PlayerBar extends ConsumerWidget {
   /// 下方有 TabBar 时应关闭，由最底部的 TabBar 统一处理安全区。
   final bool applyBottomSafeArea;
 
+  /// 是否为播放页过渡用的克隆层（不接手势/不弹验证面板）
+  final bool clone;
+
   /// 构造播放条
   const UiV2PlayerBar({
     super.key,
     required this.wide,
     required this.tablet,
     this.applyBottomSafeArea = true,
+    this.clone = false,
   });
 
   /// 播放条根节点 key（用于取播放条矩形做 morph）
@@ -459,17 +463,19 @@ class UiV2PlayerBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // 源站要求人机验证时弹验证面板（挑战由播放控制器挂起）。
     // 只在"从无到有"时弹：面板内部换图/重试**不写回**该状态，因此不会叠面板。
-    ref.listen(pendingCaptchaProvider, (previous, next) {
-      if (previous != null || next == null) return;
-      showUiV2CaptchaSheet(
-        context,
-        challenge: next.challenge,
-        onSubmit: (code) =>
-            ref.read(playbackControllerProvider).submitCaptcha(code),
-        onRefresh: () => ref.read(playbackControllerProvider).refreshCaptcha(),
-        onCancel: () => ref.read(playbackControllerProvider).cancelCaptcha(),
-      );
-    });
+    if (!clone) {
+      ref.listen(pendingCaptchaProvider, (previous, next) {
+        if (previous != null || next == null) return;
+        showUiV2CaptchaSheet(
+          context,
+          challenge: next.challenge,
+          onSubmit: (code) =>
+              ref.read(playbackControllerProvider).submitCaptcha(code),
+          onRefresh: () => ref.read(playbackControllerProvider).refreshCaptcha(),
+          onCancel: () => ref.read(playbackControllerProvider).cancelCaptcha(),
+        );
+      });
+    }
     final t = UiV2Theme.of(context);
     final bottomInset = applyBottomSafeArea
         ? MediaQuery.paddingOf(context).bottom
@@ -490,7 +496,7 @@ class UiV2PlayerBar extends ConsumerWidget {
     }
 
     return GestureDetector(
-      key: _barKey,
+      key: clone ? null : _barKey,
       behavior: HitTestBehavior.translucent,
       onTap: hasTrack
           ? () {

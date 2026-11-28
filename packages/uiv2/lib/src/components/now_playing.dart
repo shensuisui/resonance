@@ -70,24 +70,34 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
         // 卡片只向上长高 + 底边跟着 Tab 让位向下；不对内容做缩放
         final top = bar.top * (1 - v);
         final bottom = bar.bottom + (size.height - bar.bottom) * v;
-        final radius = 28.0 * (1 - v);
-        final contentT = loaded ? ((v - 0.05) / 0.5).clamp(0.0, 1.0) : 0.0;
+        // 圆角：上圆角分段 0→28→0，底部保持直角
+        final topRadius = v < 0.18
+            ? 28.0 * (v / 0.18)
+            : (v < 0.82 ? 28.0 : 28.0 * (1 - (v - 0.82) / 0.18));
+        // 播放条克隆完整到 10%，10–35% 淡出；播放页同窗口淡入，且页面在上层
+        final cloneAlpha = 1 - ((v - 0.10) / 0.25).clamp(0.0, 1.0);
+        final pageAlpha =
+            loaded ? ((v - 0.10) / 0.25).clamp(0.0, 1.0) : 0.0;
 
         return Positioned.fill(
           child: Stack(
             children: [
-              // 背景层必须始终存在：v 跨过 1 时不能增删 Stack 子节点，
-              // 否则卡片（含手势层）会按位置被重建，正在进行的拖动会被中断。
-              Positioned.fill(
+              // 背景只模糊卡片上方；底部 Tab 与系统导航栏保持清晰
+              // 始终占位，避免 v 跨过 0/1 时增删 child 中断拖动。
+              Positioned(
                 key: const ValueKey('np_background'),
+                left: 0,
+                right: 0,
+                top: 0,
+                height: top <= 0 ? 0 : top,
                 child: IgnorePointer(
                   child: BackdropFilter(
                     filter: ImageFilter.blur(
-                      sigmaX: 18 * v,
-                      sigmaY: 18 * v,
+                      sigmaX: 18 * (1 - v),
+                      sigmaY: 18 * (1 - v),
                     ),
                     child: ColoredBox(
-                      color: Colors.black.withValues(alpha: 0.32 * v),
+                      color: Colors.black.withValues(alpha: 0.32 * (1 - v)),
                     ),
                   ),
                 ),
@@ -99,30 +109,16 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
                 top: top,
                 height: bottom - top,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(radius),
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(topRadius),
+                  ),
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
                       ColoredBox(
                         color: Color.lerp(t.surface, t.bg, v.clamp(0.0, 1.0))!,
                       ),
-                      // 内容按最终尺寸布局、顶部对齐裁切；卡片长高是“揭示”，
-                      // 不是 FittedBox 整页拉伸，避免文字/控件变形。
-                      OverflowBox(
-                        alignment: Alignment.topCenter,
-                        minHeight: 0,
-                        maxHeight: size.height,
-                        child: SizedBox(
-                          width: size.width,
-                          height: size.height,
-                          child: Opacity(
-                            opacity: loaded ? contentT : 0,
-                            child: const UiV2NowPlayingScreen(),
-                          ),
-                        ),
-                      ),
-                      // 骨架也固定占一个 child，只靠透明度显隐，
-                      // 避免数据加载完成时增删 child 中断手势。
+                      // 骨架固定占位（在克隆层之下）；数据未就绪时显示
                       IgnorePointer(
                         child: Opacity(
                           opacity: loaded ? 0 : 1,
@@ -135,6 +131,39 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
                               height: size.height,
                               child: _NowPlayingSkeleton(progress: v),
                             ),
+                          ),
+                        ),
+                      ),
+                      // 播放条克隆：贴卡片顶部，0–10% 完整，10–35% 淡出
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        height: UiV2Metrics.playerBarHeight,
+                        child: IgnorePointer(
+                          child: Opacity(
+                            opacity: cloneAlpha,
+                            child: const UiV2PlayerBar(
+                              wide: false,
+                              tablet: false,
+                              applyBottomSafeArea: false,
+                              clone: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                      // 播放页在上层：10–35% 淡入并盖住播放条
+                      // 注意不要包 IgnorePointer：播放页自己的下滑关闭手势要保留。
+                      Opacity(
+                        opacity: pageAlpha,
+                        child: OverflowBox(
+                          alignment: Alignment.topCenter,
+                          minHeight: 0,
+                          maxHeight: size.height,
+                          child: SizedBox(
+                            width: size.width,
+                            height: size.height,
+                            child: const UiV2NowPlayingScreen(),
                           ),
                         ),
                       ),

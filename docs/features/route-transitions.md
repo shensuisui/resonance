@@ -54,6 +54,10 @@
   3. **内容**：按最终尺寸布局、顶部对齐裁切（OverflowBox），不再 `FittedBox` 整页缩放；数据已就绪时随 `v` 淡入，未就绪显示骨架；
   4. **底部 Tab**：`Transform.translate(0, v*(tabBarHeight+bottomInset))` 跟进度下移（`_PushedTabBar`）。
 - 松手用 `SpringSimulation` 承接手指速度（上滑正向、下滑反向），不再固定曲线“断一下”。
+- **播放条克隆层**：Overlay 内复用 `UiV2PlayerBar(clone: true)`（无手势、无验证面板）贴卡片顶部；0–10% 完整显示，10–35% 淡出；播放页同窗口 10–35% 淡入，且 **z 序在克隆层之上**（页面盖住播放条）；原播放条由 `_FadingPlayerBar` 同步淡出。
+- **背景模糊区域**：只模糊卡片上方（`height = top`），底部 Tab 与系统导航栏保持清晰；系统栏本来不在 Flutter 内。
+- **圆角**：只做上圆角，0–18% 从 0 到 28，18–82% 保持 28，82–100% 收到 0；底部直角。
+
 - **Stack 子节点必须固定**：背景 blur 层不能在 `v=1→0.99` 时用 `if (v<1)` 条件插入，否则卡片（含手势层）按位置被重建，首次拖动会被中断、停在 ~0.997（实测日志：第一次只有 START+1 个 UPDATE，无 END/CANCEL；第二次从 0.997 开始正常）。改为背景/卡片/骨架始终占位（骨架用透明度/IgnorePointer，加 ValueKey），并补 `onVerticalDragCancel`。回归测试：从 v=1 一次拖动必须持续跟手。
 - 关闭判定与打开分离：从播放页下拉的行程按 `screenHeight*0.6` 计，进度 >0.85 或向下速度 >200 即关闭；不再要拉过半屏。
 - 验证：widget 测试覆盖首次拖动；AppBar 转场另见第 8 节。

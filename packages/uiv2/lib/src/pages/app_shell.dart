@@ -131,10 +131,9 @@ class _UiV2AppShellState extends ConsumerState<UiV2AppShell> {
             ],
           ),
         ),
-        UiV2PlayerBar(
+        _FadingPlayerBar(
           wide: wide,
           tablet: tablet,
-          // 一级页最底部是 TabBar，由它统一消费底部安全区，避免重复叠加。
           applyBottomSafeArea:
               wide || !kRootMobile.contains(nav.current.name),
         ),
@@ -252,6 +251,38 @@ class _PushedTabBar extends ConsumerWidget {
           child: IgnorePointer(
             ignoring: flow.value > 0.1,
             child: const UiV2TabBar(),
+          ),
+        );
+      },
+    );
+  }
+}
+
+
+/// 播放条：播放页展开前 10% 后开始淡出，与克隆层同步
+class _FadingPlayerBar extends ConsumerWidget {
+  final bool wide;
+  final bool tablet;
+  final bool applyBottomSafeArea;
+  const _FadingPlayerBar({
+    required this.wide,
+    required this.tablet,
+    required this.applyBottomSafeArea,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final flow = ref.watch(nowPlayingFlowProvider);
+    return ListenableBuilder(
+      listenable: flow,
+      builder: (context, _) {
+        final fade = 1 - ((flow.value - 0.10) / 0.25).clamp(0.0, 1.0);
+        return Opacity(
+          opacity: fade,
+          child: UiV2PlayerBar(
+            wide: wide,
+            tablet: tablet,
+            applyBottomSafeArea: applyBottomSafeArea,
           ),
         );
       },
