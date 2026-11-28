@@ -77,6 +77,16 @@ class NowPlayingFlow extends ChangeNotifier {
         (_dragStart + (-_dragOffset) / distance).clamp(0.0, 1.0);
   }
 
+  /// 手势取消：复位拖拽状态，按当前位置回到最近一端
+  void cancelDrag() {
+    dragging = false;
+    if (value > 0.5) {
+      open();
+    } else {
+      close();
+    }
+  }
+
   /// 拖拽结束：返回是否展开
   ///
   /// 上滑快速轻扫（velocity < -600）也算展开；下滑快速（>600）收起。

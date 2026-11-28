@@ -245,6 +245,28 @@ void main() {
     flow.setValue(0);
   });
 
+  testWidgets('播放页从全开第一次下拉：手势不能被重建中断', (tester) async {
+    await pumpApp(tester);
+    container.read(nowPlayingProvider.notifier).open();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final flow = container.read(nowPlayingFlowProvider);
+    flow.setValue(1);
+    await tester.pump();
+
+    final screen = find.byType(UiV2NowPlayingScreen);
+    expect(screen, findsOneWidget);
+    final gesture = await tester.startGesture(tester.getCenter(screen));
+    for (var i = 0; i < 4; i++) {
+      await gesture.moveBy(const Offset(0, 80));
+      await tester.pump();
+    }
+    expect(flow.value, lessThan(0.99),
+        reason: '第一次拖动所有 move 都应生效，不能被 Stack 子节点重建打断');
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('一级页按返回：第一次只提示，两秒内第二次才退出', (tester) async {
     await pumpApp(tester);
 

@@ -76,9 +76,11 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
         return Positioned.fill(
           child: Stack(
             children: [
-              // 背景：实时模糊 + 压暗（背后 shell 仍活着）
-              if (v < 1)
-                Positioned.fill(
+              // 背景层必须始终存在：v 跨过 1 时不能增删 Stack 子节点，
+              // 否则卡片（含手势层）会按位置被重建，正在进行的拖动会被中断。
+              Positioned.fill(
+                key: const ValueKey('np_background'),
+                child: IgnorePointer(
                   child: BackdropFilter(
                     filter: ImageFilter.blur(
                       sigmaX: 18 * v,
@@ -89,7 +91,9 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
                     ),
                   ),
                 ),
+              ),
               Positioned(
+                key: const ValueKey('np_card'),
                 left: 0,
                 right: 0,
                 top: top,
@@ -117,17 +121,23 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
                           ),
                         ),
                       ),
-                      if (!loaded)
-                        OverflowBox(
-                          alignment: Alignment.topCenter,
-                          minHeight: 0,
-                          maxHeight: size.height,
-                          child: SizedBox(
-                            width: size.width,
-                            height: size.height,
-                            child: _NowPlayingSkeleton(progress: v),
+                      // 骨架也固定占一个 child，只靠透明度显隐，
+                      // 避免数据加载完成时增删 child 中断手势。
+                      IgnorePointer(
+                        child: Opacity(
+                          opacity: loaded ? 0 : 1,
+                          child: OverflowBox(
+                            alignment: Alignment.topCenter,
+                            minHeight: 0,
+                            maxHeight: size.height,
+                            child: SizedBox(
+                              width: size.width,
+                              height: size.height,
+                              child: _NowPlayingSkeleton(progress: v),
+                            ),
                           ),
                         ),
+                      ),
                     ],
                   ),
                 ),
@@ -255,6 +265,9 @@ class UiV2NowPlayingScreen extends ConsumerWidget {
                 details.primaryVelocity ?? 0,
               );
           if (!opened) ref.read(nowPlayingProvider.notifier).close();
+        },
+        onVerticalDragCancel: () {
+          ref.read(nowPlayingFlowProvider).cancelDrag();
         },
         child: Stack(
           children: [
