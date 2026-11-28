@@ -5,70 +5,30 @@
 library;
 
 import 'package:core/core.dart';
+import 'package:flutter_lyric/flutter_lyric.dart' as lyric;
 
-/// 歌词来源
-enum LyricSource {
-  /// 音乐源返回的 LRC / 已解析歌词
-  lrc,
-
-  /// 没有歌词
-  none,
-}
-
-/// 一行歌词（[at] 为 null 表示段落间隔）
-class LyricEntry {
-  /// 行文本（空串 = 段落间隔）
-  final String text;
-
-  /// 该行起始时间（null = 不参与高亮）
-  final Duration? at;
-
-  /// 构造歌词行
-  const LyricEntry({required this.text, this.at});
-
-  /// 是否为段落间隔
-  bool get isGap => text.isEmpty;
-}
-
-/// 装配结果：来源 + 行列表
-class LyricScript {
-  /// 来源
-  final LyricSource source;
-
-  /// 行列表
-  final List<LyricEntry> entries;
-
-  /// 构造装配结果
-  const LyricScript({required this.source, required this.entries});
-
-  /// 是否有可展示的歌词
-  bool get hasLyrics => source != LyricSource.none && entries.isNotEmpty;
-}
-
-/// 把音乐源返回的 [Lyrics] 装配成 UI 脚本；空行保留为段落间隔。
-LyricScript buildLyricScript({Lyrics? fromSource}) {
+/// 把音乐源歌词映射成 `flutter_lyric` 的文档。
+///
+/// 空行（段落间隔）跳过：库会把每一行都算进行高，保留空行会让行距忽然翻倍，
+/// 且空行没有可点击的跳转时间。纯空白行同理。
+lyric.LyricDocument buildLyricDocument(Lyrics? fromSource) {
   final lines = fromSource?.lines ?? const <LyricLine>[];
-  if (lines.isEmpty) {
-    return const LyricScript(source: LyricSource.none, entries: []);
-  }
-  return LyricScript(
-    source: LyricSource.lrc,
-    entries: [
+  return lyric.LyricDocument(
+    lines: [
       for (final line in lines)
-        LyricEntry(
-          text: line.text,
-          at: line.text.isEmpty ? null : line.time,
-        ),
+        if (line.text.trim().isNotEmpty)
+          lyric.LyricLine(start: line.time, text: line.text),
     ],
   );
 }
 
-/// 当前活动行下标（线性扫描：取最后一个 at <= pos）
-int activeLyricIndex(List<LyricEntry> entries, Duration position) {
-  var active = -1;
-  for (var i = 0; i < entries.length; i++) {
-    final at = entries[i].at;
-    if (at != null && position >= at) active = i;
-  }
-  return active;
+/// 把时长格式化成歌词行尾的 `mm:ss`。
+///
+/// 负数按 0 处理：歌词时间轴理论上不为负，但来源数据脏的时候不能让 UI 显示
+/// “-1:-1”这种字样。
+String formatLyricClock(Duration value) {
+  final safe = value.isNegative ? Duration.zero : value;
+  final minutes = safe.inMinutes.toString().padLeft(2, '0');
+  final seconds = (safe.inSeconds % 60).toString().padLeft(2, '0');
+  return '$minutes:$seconds';
 }

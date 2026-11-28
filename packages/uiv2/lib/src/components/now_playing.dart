@@ -1,6 +1,7 @@
 /// 沉浸播放页（.nowplaying）—— 大封面 / 歌词舞台 + 信息与控件面板。
 ///
-/// 断点行为：≤1023 单列纵向居中；≥1024 两列（封面/歌词 ｜ 面板），封面宽度上限 420。
+/// 断点行为：≤1023 单列纵向居中；≥1024 两列（封面 ｜ 面板），封面宽度上限 420。
+/// 打开歌词后：窄屏歌词取代封面并铺满剩余空间，宽屏变成「左信息/控制、右歌词」。
 /// 收起交互：顶部下箭头或下滑手势；Escape 亦可（Flutter 侧由 PopScope 处理）。
 library;
 
@@ -12,13 +13,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/catalog.dart';
-import '../data/lyrics.dart';
 import '../design/icons.dart';
 import '../design/network_image.dart';
 import '../design/tokens.dart';
 import '../design/typography.dart';
 import '../providers/providers.dart';
 import 'now_playing_flow.dart';
+import 'now_playing_lyrics.dart';
 import 'player_bar.dart';
 import 'rows.dart';
 import 'sheets.dart';
@@ -60,7 +61,8 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
         final size = MediaQuery.sizeOf(context);
         final t = UiV2Theme.of(context);
         final loaded = ref.watch(currentSongProvider) != null;
-        final bar = _flow.barRect ??
+        final bar =
+            _flow.barRect ??
             Rect.fromLTRB(
               0,
               size.height - UiV2Metrics.playerBarHeight,
@@ -76,8 +78,7 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
             : (v < 0.82 ? 28.0 : 28.0 * (1 - (v - 0.82) / 0.18));
         // 播放条克隆完整到 10%，10–35% 淡出；播放页同窗口淡入，且页面在上层
         final cloneAlpha = 1 - ((v - 0.10) / 0.25).clamp(0.0, 1.0);
-        final pageAlpha =
-            loaded ? ((v - 0.10) / 0.25).clamp(0.0, 1.0) : 0.0;
+        final pageAlpha = loaded ? ((v - 0.10) / 0.25).clamp(0.0, 1.0) : 0.0;
 
         return Positioned.fill(
           child: Stack(
@@ -193,13 +194,13 @@ class _NowPlayingSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = UiV2Theme.of(context);
     Widget box(double w, double h, {double r = 8}) => Container(
-          width: w,
-          height: h,
-          decoration: BoxDecoration(
-            color: t.surface3.withValues(alpha: 0.55),
-            borderRadius: BorderRadius.circular(r),
-          ),
-        );
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        color: t.surface3.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(r),
+      ),
+    );
     return ColoredBox(
       color: t.bg,
       child: SafeArea(
@@ -218,8 +219,10 @@ class _NowPlayingSkeleton extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text('正在播放',
-                      style: UiV2Text.topBarTitle.copyWith(color: t.textDim)),
+                  Text(
+                    '正在播放',
+                    style: UiV2Text.topBarTitle.copyWith(color: t.textDim),
+                  ),
                   const Spacer(),
                   box(36, 36, r: 10),
                   const SizedBox(width: 8),
@@ -228,23 +231,28 @@ class _NowPlayingSkeleton extends StatelessWidget {
               ),
               const SizedBox(height: 28),
               Expanded(
-                child: LayoutBuilder(builder: (context, c) {
-                  final side = c.maxWidth.clamp(0.0, c.maxHeight);
-                  return Align(
-                    alignment: Alignment.topCenter,
-                    child: Container(
-                      width: side,
-                      height: side,
-                      decoration: BoxDecoration(
-                        color: t.surface2,
-                        borderRadius: BorderRadius.circular(16),
+                child: LayoutBuilder(
+                  builder: (context, c) {
+                    final side = c.maxWidth.clamp(0.0, c.maxHeight);
+                    return Align(
+                      alignment: Alignment.topCenter,
+                      child: Container(
+                        width: side,
+                        height: side,
+                        decoration: BoxDecoration(
+                          color: t.surface2,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        alignment: Alignment.center,
+                        child: UiV2Icon(
+                          UiV2Icons.note,
+                          size: side * 0.16,
+                          color: t.textMute,
+                        ),
                       ),
-                      alignment: Alignment.center,
-                      child: UiV2Icon(UiV2Icons.note,
-                          size: side * 0.16, color: t.textMute),
-                    ),
-                  );
-                }),
+                    );
+                  },
+                ),
               ),
               const SizedBox(height: 28),
               Align(alignment: Alignment.centerLeft, child: box(220, 22)),
@@ -255,7 +263,11 @@ class _NowPlayingSkeleton extends StatelessWidget {
               const SizedBox(height: 18),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [box(56, 56, r: 28), box(72, 72, r: 36), box(56, 56, r: 28)],
+                children: [
+                  box(56, 56, r: 28),
+                  box(72, 72, r: 36),
+                  box(56, 56, r: 28),
+                ],
               ),
               const SizedBox(height: 18),
             ],
@@ -277,7 +289,9 @@ class UiV2NowPlayingScreen extends ConsumerWidget {
     final width = MediaQuery.sizeOf(context).width;
     final gutter = _gutterFor(width);
     final song = ref.watch(currentSongProvider);
-    final meta = song == null ? null : ref.watch(catalogTracksProvider)[song.id];
+    final meta = song == null
+        ? null
+        : ref.watch(catalogTracksProvider)[song.id];
     final cover = song == null
         ? null
         : resolveSongCover(ref, song, catalogCover: meta?.cover);
@@ -289,16 +303,17 @@ class UiV2NowPlayingScreen extends ConsumerWidget {
         onVerticalDragStart: (_) =>
             ref.read(nowPlayingFlowProvider).beginDrag(),
         onVerticalDragUpdate: (details) {
-          ref.read(nowPlayingFlowProvider).dragBy(
+          ref
+              .read(nowPlayingFlowProvider)
+              .dragBy(
                 details.primaryDelta ?? 0,
                 MediaQuery.sizeOf(context).height * 0.6,
               );
         },
         onVerticalDragEnd: (details) {
-          final opened = ref.read(nowPlayingFlowProvider).endDrag(
-                details.primaryVelocity ?? 0,
-                fromPage: true,
-              );
+          final opened = ref
+              .read(nowPlayingFlowProvider)
+              .endDrag(details.primaryVelocity ?? 0, fromPage: true);
           if (!opened) ref.read(nowPlayingProvider.notifier).close();
         },
         onVerticalDragCancel: () {
@@ -497,10 +512,13 @@ class _TopRow extends ConsumerWidget {
 /// 窄屏主体（≤1023）：舞台 + 面板纵向排列
 ///
 /// **整页不滚**（用户要求）：以前是 SingleChildScrollView，手机上稍微一推就整页滑。
-/// 现在按可用高度分配：面板先占它需要的高度，剩下的全给正方形舞台（封面/歌词），
+/// 现在按可用高度分配：面板先占它需要的高度，剩下的全给舞台（封面/歌词），
 /// 舞台因此会自动缩成正方形而不会顶出去。
 /// 极端情况（窗口被拉得很扁）用 FittedBox 等比缩小，也不再出现滚动条。
-class _CompactBody extends StatelessWidget {
+///
+/// 打开歌词后：歌词**取代封面**，且不再塞进固定正方形——铺满「顶栏以下、
+/// 面板以上」的剩余空间（用户明确要求，见 docs/features/playpage-lyrics.md §3.1）。
+class _CompactBody extends ConsumerWidget {
   final double gutter;
 
   const _CompactBody({required this.gutter});
@@ -513,8 +531,14 @@ class _CompactBody extends StatelessWidget {
   /// 舞台的最小可用高度（再小就整体等比缩小）
   static const double _stageMin = 140;
 
+  /// 中屏（768–1023）歌词列的最大宽度；再窄就整宽
+  static const double _lyricsMaxWidth = 640;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lyricsOpen =
+        ref.watch(lyricsOpenProvider) && ref.watch(currentSongProvider) != null;
+    if (lyricsOpen) return _lyricsLayout(MediaQuery.sizeOf(context).width);
     return LayoutBuilder(
       builder: (context, c) {
         final gap = UiV2Spacing.s3;
@@ -534,6 +558,28 @@ class _CompactBody extends StatelessWidget {
         }
         return _layout(c.maxWidth, math.min(c.maxWidth, room), gap);
       },
+    );
+  }
+
+  /// 歌词打开：歌词铺满剩余空间 + 底部面板
+  Widget _lyricsLayout(double width) {
+    return Column(
+      children: [
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: width >= UiV2Breakpoints.wide
+                    ? _lyricsMaxWidth
+                    : width,
+              ),
+              child: const NowPlayingLyricsView(),
+            ),
+          ),
+        ),
+        SizedBox(height: UiV2Spacing.s3),
+        const _Panel(tight: true),
+      ],
     );
   }
 
@@ -558,19 +604,50 @@ class _CompactBody extends StatelessWidget {
 }
 
 /// 宽屏主体（≥1024）：两列
-class _WideBody extends StatelessWidget {
+///
+/// 未开歌词：左封面、右信息面板；开歌词：左信息/控制、右歌词（用户要求，
+/// 歌词不能居中单列）。封面在开歌词时让位。
+class _WideBody extends ConsumerWidget {
   final double gutter;
 
   const _WideBody({required this.gutter});
 
+  /// 歌词列最大宽度
+  static const double _lyricsMaxWidth = 820;
+
+  /// 封面最大边长
+  static const double _coverMax = 420;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lyricsOpen =
+        ref.watch(lyricsOpenProvider) && ref.watch(currentSongProvider) != null;
+    if (lyricsOpen) {
+      return Row(
+        children: [
+          Expanded(
+            flex: 4,
+            child: SingleChildScrollView(child: const _Panel()),
+          ),
+          const SizedBox(width: UiV2Spacing.s8),
+          Expanded(
+            flex: 6,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _lyricsMaxWidth),
+                child: const NowPlayingLyricsView(horizontalPadding: 40),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(maxWidth: _coverMax),
               child: const AspectRatio(aspectRatio: 1, child: _Stage()),
             ),
           ),
@@ -595,14 +672,13 @@ class _StageState extends ConsumerState<_Stage> {
   Widget build(BuildContext context) {
     final t = UiV2Theme.of(context);
     final song = ref.watch(currentSongProvider);
-    final lyricsOpen = ref.watch(lyricsOpenProvider);
     final pending = ref.watch(pendingProvider) != null;
-    final meta = song == null ? null : ref.watch(catalogTracksProvider)[song.id];
+    final meta = song == null
+        ? null
+        : ref.watch(catalogTracksProvider)[song.id];
     final cover = song == null
         ? null
         : resolveSongCover(ref, song, catalogCover: meta?.cover);
-    final showLyrics = lyricsOpen && song != null;
-
     return AspectRatio(
       aspectRatio: 1,
       child: DecoratedBox(
@@ -613,250 +689,46 @@ class _StageState extends ConsumerState<_Stage> {
         ),
         child: ClipRRect(
           borderRadius: UiV2Radii.brXl,
-          child: showLyrics
-              ? const UiV2LyricsStage()
-              : Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (cover != null && cover.isNotEmpty)
-                      cover.startsWith('assets/')
-                          ? Image.asset(cover, fit: BoxFit.cover)
-                          : UiV2NetworkImage(
-                              url: cover,
-                              headers: uiV2ImageHeadersFor(ref, song?.sourceId),
-                            )
-                    else
-                      Center(
-                        child: UiV2Icon(
-                          UiV2Icons.note,
-                          size: 56,
-                          color: t.textMute,
-                        ),
-                      ),
-                    // 无曲目时的引导文案（原型 .np__art-empty）
-                    if (song == null)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: UiV2Spacing.s5,
-                        child: Text(
-                          '从首页或音乐库挑一首',
-                          textAlign: TextAlign.center,
-                          style: UiV2Text.hint.copyWith(color: t.textDim),
-                        ),
-                      ),
-                    if (pending)
-                      Container(
-                        color: const Color(0x8C060709),
-                        alignment: Alignment.center,
-                        child: UiV2Spinner(
-                          trackColor: const Color(0x57FFFFFF),
-                          color: const Color(0xFFFFFFFF),
-                          size: 28,
-                        ),
-                      ),
-                  ],
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (cover != null && cover.isNotEmpty)
+                cover.startsWith('assets/')
+                    ? Image.asset(cover, fit: BoxFit.cover)
+                    : UiV2NetworkImage(
+                        url: cover,
+                        headers: uiV2ImageHeadersFor(ref, song?.sourceId),
+                      )
+              else
+                Center(
+                  child: UiV2Icon(UiV2Icons.note, size: 56, color: t.textMute),
                 ),
+              // 无曲目时的引导文案（原型 .np__art-empty）
+              if (song == null)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: UiV2Spacing.s5,
+                  child: Text(
+                    '从首页或音乐库挑一首',
+                    textAlign: TextAlign.center,
+                    style: UiV2Text.hint.copyWith(color: t.textDim),
+                  ),
+                ),
+              if (pending)
+                Container(
+                  color: const Color(0x8C060709),
+                  alignment: Alignment.center,
+                  child: UiV2Spinner(
+                    trackColor: const Color(0x57FFFFFF),
+                    color: const Color(0xFFFFFFFF),
+                    size: 28,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
-    );
-  }
-}
-
-/// 歌词舞台（.np__lyrics）：注记 + 可滚动词条，当前行高亮并居中
-class UiV2LyricsStage extends ConsumerStatefulWidget {
-  /// 构造歌词舞台
-  const UiV2LyricsStage({super.key});
-
-  @override
-  ConsumerState<UiV2LyricsStage> createState() => _UiV2LyricsStageState();
-}
-
-class _UiV2LyricsStageState extends ConsumerState<UiV2LyricsStage> {
-  final ScrollController _scroll = ScrollController();
-  final List<GlobalKey> _keys = [];
-
-  /// 舞台根节点的上下文（用于把歌词行坐标换算到滚动容器坐标系）
-  BuildContext? _stageContext;
-  int _active = -1;
-  String? _builtFor;
-  LyricScript _script = const LyricScript(source: LyricSource.none, entries: []);
-  bool _follow = true;
-  DateTime _lastUserScroll = DateTime.fromMillisecondsSinceEpoch(0);
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = UiV2Theme.of(context);
-    final song = ref.watch(currentSongProvider);
-    final fromSource = ref.watch(lyricsProvider);
-    if (song == null) {
-      return const SizedBox.shrink();
-    }
-
-    _stageContext = context;
-    if (_builtFor != song.id || fromSource != null) {
-      _builtFor = song.id;
-      _script = buildLyricScript(fromSource: fromSource);
-      // _script 按曲目重建后，行 key 与活动行都要复位
-      _follow = true;
-      _keys
-        ..clear()
-        ..addAll(List.generate(_script.entries.length, (_) => GlobalKey()));
-      _active = -1;
-    }
-
-    final position = ref.watch(positionProvider);
-    final active = activeLyricIndex(_script.entries, position);
-    if (active != _active) {
-      _active = active;
-      if (_follow) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActive());
-      }
-    }
-
-    if (!_script.hasLyrics) {
-      return Padding(
-        padding: const EdgeInsets.all(UiV2Spacing.s5),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            UiV2Icon(UiV2Icons.lyrics, size: 40, color: t.textMute),
-            const SizedBox(height: UiV2Spacing.s2),
-            Text('这首歌的来源没有提供歌词', style: UiV2Text.emptyTitle.copyWith(color: t.text)),
-            const SizedBox(height: UiV2Spacing.s2),
-            Text(
-              '当前音乐源没有返回歌词；本地扫描的曲目会读取同名的 .lrc 文件。',
-              textAlign: TextAlign.center,
-              style: UiV2Text.hint.copyWith(color: t.textDim),
-            ),
-          ],
-        ),
-      );
-    }
-
-    const note = '来自音乐源提供的歌词';
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            UiV2Spacing.s4,
-            UiV2Spacing.s3,
-            UiV2Spacing.s4,
-            UiV2Spacing.s2,
-          ),
-          child: Text(
-            note,
-            style: UiV2Text.capsLabelSmall.copyWith(color: t.textMute),
-          ),
-        ),
-        Expanded(
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (notification) {
-              if (notification is ScrollStartNotification &&
-                  notification.dragDetails != null) {
-                _follow = false;
-                _lastUserScroll = DateTime.now();
-              }
-              if (notification is ScrollEndNotification && !_follow) {
-                // 停手 4 秒后恢复跟随（原型 lyricsFollowTimer）
-                Future<void>.delayed(const Duration(seconds: 4), () {
-                  if (!mounted) return;
-                  if (DateTime.now().difference(_lastUserScroll) <
-                      const Duration(seconds: 4)) {
-                    return;
-                  }
-                  setState(() => _follow = true);
-                  _scrollToActive();
-                });
-              }
-              return false;
-            },
-            child: ShaderMask(
-              shaderCallback: (rect) => const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0x00000000),
-                  Color(0xFF000000),
-                  Color(0xFF000000),
-                  Color(0x00000000),
-                ],
-                stops: [0, 0.06, 0.94, 1],
-              ).createShader(rect),
-              blendMode: BlendMode.dstIn,
-              child: ListView.builder(
-                controller: _scroll,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: UiV2Spacing.s4,
-                  vertical: UiV2Spacing.s4,
-                ),
-                itemCount: _script.entries.length,
-                itemBuilder: (context, index) {
-                  final entry = _script.entries[index];
-                  final isActive = index == _active;
-                  return Container(
-                    key: _keys[index],
-                    padding: EdgeInsets.only(
-                      left: UiV2Spacing.s3,
-                      top: entry.isGap ? 0 : 2,
-                      bottom: entry.isGap ? UiV2Spacing.s3 : 2,
-                    ),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        left: BorderSide(
-                          width: 2,
-                          color: isActive ? t.accent : const Color(0x00000000),
-                        ),
-                      ),
-                    ),
-                    child: AnimatedSlide(
-                      duration: UiV2Motion.d2,
-                      curve: UiV2Motion.enter,
-                      offset: isActive ? const Offset(0.012, 0) : Offset.zero,
-                      child: AnimatedDefaultTextStyle(
-                        duration: UiV2Motion.d2,
-                        curve: UiV2Motion.enter,
-                        style: UiV2Text.lyrics.copyWith(
-                          color: isActive ? t.accent : t.textMute,
-                        ),
-                        child: Text(entry.text.isEmpty ? ' ' : entry.text),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// 把当前行滚到容器中心（等价原型 scrollLyricsTo 的居中 + clamp）
-  void _scrollToActive() {
-    if (_active < 0 || _active >= _keys.length || !_scroll.hasClients) return;
-    final ctx = _keys[_active].currentContext;
-    if (ctx == null) return;
-    final box = ctx.findRenderObject();
-    if (box is! RenderBox) return;
-    final viewport = _scroll.position.viewportDimension;
-    final ancestor = _stageContext?.findRenderObject();
-    if (ancestor == null) return;
-    final offset = box.localToGlobal(Offset.zero, ancestor: ancestor).dy;
-    final target = (_scroll.offset + offset - (viewport - box.size.height) / 2)
-        .clamp(0.0, _scroll.position.maxScrollExtent);
-    _scroll.animateTo(
-      target,
-      duration: const Duration(milliseconds: 300),
-      curve: UiV2Motion.enter,
     );
   }
 }
@@ -920,8 +792,9 @@ class _Panel extends ConsumerWidget {
         UiV2Transport(buttonSize: 48, largePlay: true, spread: true),
         SizedBox(height: gap),
         Row(
-          mainAxisAlignment:
-              compact ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
+          mainAxisAlignment: compact
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.spaceBetween,
           children: [
             UiV2IconButton(
               key: const ValueKey('np_lyrics'),
