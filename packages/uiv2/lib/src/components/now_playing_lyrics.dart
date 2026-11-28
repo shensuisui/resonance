@@ -164,6 +164,8 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
       fontSize: UiV2LyricPalette.inactiveFontSize,
       height: 1.5,
       color: colors.idle,
+      // 显式关掉装饰：环境里的 DefaultTextStyle 可能带下划线，库会把它 merge 进来
+      decoration: TextDecoration.none,
     );
     // 文字必须给右侧的三角/时间让位：居中的文字可以用到的半宽 =
     // 半屏宽 - 控件区（否则长句会压到 01:11 上面）
@@ -301,6 +303,7 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
                   fontSize: 11,
                   height: 1,
                   color: colors.control,
+                  decoration: TextDecoration.none,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
