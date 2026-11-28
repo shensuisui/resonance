@@ -90,14 +90,19 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
                 right: 0,
                 top: 0,
                 height: top <= 0 ? 0 : top,
-                child: IgnorePointer(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(
-                      sigmaX: 18 * (1 - v),
-                      sigmaY: 18 * (1 - v),
-                    ),
-                    child: ColoredBox(
-                      color: Colors.black.withValues(alpha: 0.32 * (1 - v)),
+                child: ClipRect(
+                  // BackdropFilter 是图像滤镜层，必须显式裁切；
+                  // 只靠 Positioned.height 会把底部 Tab/系统栏也一起模糊。
+                  clipBehavior: Clip.hardEdge,
+                  child: IgnorePointer(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(
+                        sigmaX: 18 * (1 - v),
+                        sigmaY: 18 * (1 - v),
+                      ),
+                      child: ColoredBox(
+                        color: Colors.black.withValues(alpha: 0.32 * (1 - v)),
+                      ),
                     ),
                   ),
                 ),

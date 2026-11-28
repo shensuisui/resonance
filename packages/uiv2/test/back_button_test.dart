@@ -267,6 +267,25 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('播放页背景模糊被裁到卡片上方，底部 Tab 不参与', (tester) async {
+    await pumpApp(tester);
+    final flow = container.read(nowPlayingFlowProvider);
+    flow.setValue(0.2);
+    await tester.pump();
+    final bg = find.byKey(const ValueKey('np_background'));
+    expect(bg, findsOneWidget);
+    expect(
+      find.descendant(of: bg, matching: find.byType(BackdropFilter)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: bg, matching: find.byType(ClipRect)),
+      findsOneWidget,
+      reason: 'BackdropFilter 必须被 ClipRect 裁切，否则会糊到底部 Tab',
+    );
+    flow.setValue(0);
+  });
+
   testWidgets('一级页按返回：第一次只提示，两秒内第二次才退出', (tester) async {
     await pumpApp(tester);
 
