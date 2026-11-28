@@ -90,10 +90,13 @@ class NowPlayingFlow extends ChangeNotifier {
   /// 拖拽结束：返回是否展开
   ///
   /// 上滑快速轻扫（velocity < -600）也算展开；下滑快速（>600）收起。
-  bool endDrag(double velocity) {
+  bool endDrag(double velocity, {bool fromPage = false}) {
     dragging = false;
-    final shouldOpen =
-        velocity < -600 || (value > 0.5 && velocity <= 600);
+    // 从播放页关闭：轻微下拉/向下速度就应关闭，不要等半屏；
+    // 从播放条打开：仍按原来的 50% 行程判定。
+    final shouldOpen = fromPage
+        ? (velocity < -600 || (value > 0.85 && velocity < 200))
+        : (velocity < -600 || (value > 0.5 && velocity <= 600));
     // 把手指速度换成控制器速度：上滑为负 → 控制器正向；下滑为正 → 反向
     final controllerVelocity = (-velocity / 600).clamp(-3.0, 3.0);
     if (shouldOpen) {

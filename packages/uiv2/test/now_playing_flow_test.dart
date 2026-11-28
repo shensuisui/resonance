@@ -30,4 +30,18 @@ void main() {
     flow.setValue(0);
     await tester.pump();
   });
+
+  testWidgets('从播放页正常下拉就关闭，不需要拉过半屏', (tester) async {
+    final flow = NowPlayingFlow();
+    flow.attach(const TestVSync());
+    addTearDown(flow.dispose);
+    flow.setValue(1);
+    flow.beginDrag();
+    flow.dragBy(150, 500); // 30% 行程
+    expect(flow.value, closeTo(0.7, 1e-6));
+    expect(flow.endDrag(0, fromPage: true), isFalse,
+        reason: '30% 下拉应关闭，而不是像打开模式那样按 50% 判定');
+    flow.setValue(0);
+    await tester.pump();
+  });
 }

@@ -55,6 +55,7 @@
   4. **底部 Tab**：`Transform.translate(0, v*(tabBarHeight+bottomInset))` 跟进度下移（`_PushedTabBar`）。
 - 松手用 `SpringSimulation` 承接手指速度（上滑正向、下滑反向），不再固定曲线“断一下”。
 - **Stack 子节点必须固定**：背景 blur 层不能在 `v=1→0.99` 时用 `if (v<1)` 条件插入，否则卡片（含手势层）按位置被重建，首次拖动会被中断、停在 ~0.997（实测日志：第一次只有 START+1 个 UPDATE，无 END/CANCEL；第二次从 0.997 开始正常）。改为背景/卡片/骨架始终占位（骨架用透明度/IgnorePointer，加 ValueKey），并补 `onVerticalDragCancel`。回归测试：从 v=1 一次拖动必须持续跟手。
+- 关闭判定与打开分离：从播放页下拉的行程按 `screenHeight*0.6` 计，进度 >0.85 或向下速度 >200 即关闭；不再要拉过半屏。
 - 验证：widget 测试覆盖首次拖动；AppBar 转场另见第 8 节。
 
 ## 8. 页面顶栏身份冻结与标题策略（手机）

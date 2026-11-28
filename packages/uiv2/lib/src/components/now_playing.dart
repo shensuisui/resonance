@@ -257,12 +257,13 @@ class UiV2NowPlayingScreen extends ConsumerWidget {
         onVerticalDragUpdate: (details) {
           ref.read(nowPlayingFlowProvider).dragBy(
                 details.primaryDelta ?? 0,
-                MediaQuery.sizeOf(context).height,
+                MediaQuery.sizeOf(context).height * 0.6,
               );
         },
         onVerticalDragEnd: (details) {
           final opened = ref.read(nowPlayingFlowProvider).endDrag(
                 details.primaryVelocity ?? 0,
+                fromPage: true,
               );
           if (!opened) ref.read(nowPlayingProvider.notifier).close();
         },
