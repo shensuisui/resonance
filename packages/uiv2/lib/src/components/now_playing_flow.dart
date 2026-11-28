@@ -42,7 +42,7 @@ class NowPlayingFlow extends ChangeNotifier {
     if (velocity.abs() > 0.01) {
       // 手势松手：用弹簧承接速度，避免固定曲线“断一下”
       c.animateWith(SpringSimulation(
-        SpringDescription.withDampingRatio(mass: 1, stiffness: 220, ratio: 0.9),
+        SpringDescription.withDampingRatio(mass: 1, stiffness: 300, ratio: 0.9),
         c.value,
         target,
         velocity.clamp(-3.0, 3.0),
@@ -50,7 +50,8 @@ class NowPlayingFlow extends ChangeNotifier {
     } else {
       c.animateTo(
         target,
-        duration: UiV2Motion.d4,
+        // 展开保持 400ms 的从容感；收回用 300ms，避免“慢半拍”
+        duration: target == 1 ? UiV2Motion.d4 : UiV2Motion.d3,
         curve: target == 1 ? UiV2Motion.enter : UiV2Motion.exit,
       );
     }
