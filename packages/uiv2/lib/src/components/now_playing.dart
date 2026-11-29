@@ -295,6 +295,9 @@ class UiV2NowPlayingScreen extends ConsumerWidget {
     final cover = song == null
         ? null
         : resolveSongCover(ref, song, catalogCover: meta?.cover);
+    // 打开歌词时歌词区要能贴到屏幕边（圆角块只内缩 11pt），
+    // 所以整页左右留白让给歌词，顶栏单独补回来。
+    final lyricsOpen = ref.watch(lyricsOpenProvider) && song != null;
 
     return Material(
       color: t.bg,
@@ -340,14 +343,19 @@ class UiV2NowPlayingScreen extends ConsumerWidget {
                       // 底部除了安全域再留一点间距：工具行（歌词/队列/睡眠/设备）
                       // 紧贴屏幕下缘很难看（用户指出）
                       padding: EdgeInsets.fromLTRB(
-                        gutter,
+                        lyricsOpen ? 0 : gutter,
                         0,
-                        gutter,
+                        lyricsOpen ? 0 : gutter,
                         UiV2Spacing.s4,
                       ),
                       child: Column(
                         children: [
-                          const _TopRow(),
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: lyricsOpen ? gutter : 0,
+                            ),
+                            child: const _TopRow(),
+                          ),
                           Expanded(
                             child: width >= UiV2Breakpoints.desktop
                                 ? _WideBody(gutter: gutter)
@@ -578,7 +586,10 @@ class _CompactBody extends ConsumerWidget {
           ),
         ),
         SizedBox(height: UiV2Spacing.s3),
-        const _Panel(tight: true),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: gutter),
+          child: const _Panel(tight: true),
+        ),
       ],
     );
   }

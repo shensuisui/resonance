@@ -247,9 +247,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(player.seeks, isEmpty, reason: '松手只保持选中，不跳播放位置');
 
-    // 点击某一行：seek。活动行对齐在 0.35 高度，就点那里（点行间空隙不触发）
+    // 点击某一行：seek。选中行吸附在歌词区垂直正中，就点正中心（点行间空隙不触发）
     final rect = tester.getRect(find.byType(NowPlayingLyricsView));
-    await tester.tapAt(Offset(rect.center.dx, rect.top + rect.height * 0.35));
+    await tester.tapAt(rect.center);
     await tester.pumpAndSettle();
     expect(player.seeks, hasLength(1));
   });

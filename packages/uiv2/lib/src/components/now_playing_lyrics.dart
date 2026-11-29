@@ -169,10 +169,10 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
     );
     // 文字必须给右侧的三角/时间让位：居中的文字可以用到的半宽 =
     // 半屏宽 - 控件区（否则长句会压到 01:11 上面）
-    final controlZone =
+    final controlZone = UiV2LyricPalette.blockInset +
         UiV2LyricPalette.controlRightInset +
         UiV2LyricPalette.controlWidth +
-        UiV2LyricPalette.cursorControlGap;
+        UiV2LyricPalette.textControlGap;
     final available = math.min(
       maxWidth - widget.horizontalPadding * 2,
       (maxWidth / 2 - controlZone) * 2,
@@ -197,13 +197,13 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
       textAlign: TextAlign.center,
       contentAlignment: LyricContentAlignment.center,
       padding: EdgeInsets.symmetric(horizontal: widget.horizontalPadding),
-      lineSpacing: 24,
+      lineSpacing: 14,
       activeAnchor: const LyricAnchor.fraction(
-        0.35,
+        0.5,
         target: LyricAnchorTarget.mainText,
       ),
       selectionAnchor: const LyricAnchor.fraction(
-        0.35,
+        0.5,
         target: LyricAnchorTarget.mainText,
       ),
       edgeFade: const LyricEdgeFade.fraction(top: 0.10, bottom: 0.14),
@@ -228,14 +228,16 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
     UiV2LyricStyle colors,
   ) {
     final rect = details.lineRect;
+    // 游标线不跟文字走：永远钉在歌词可视区的垂直正中（库给的 anchorY）
+    final centerY = details.anchorY;
     if (details.isDragging) {
-      final y = _selectionLineY(rect);
+      final y = centerY;
       return Stack(
         children: [
           Positioned(
             key: const ValueKey('lyrics-cursor-line'),
             left: UiV2LyricPalette.cursorLeftInset,
-            right:
+            right: UiV2LyricPalette.blockInset +
                 UiV2LyricPalette.controlRightInset +
                 UiV2LyricPalette.controlWidth +
                 UiV2LyricPalette.cursorControlGap,
@@ -253,7 +255,7 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
           key: const ValueKey('lyrics-selection-block'),
           left: UiV2LyricPalette.blockInset,
           right: UiV2LyricPalette.blockInset,
-          top: rect.center.dy - height / 2,
+          top: centerY - height / 2,
           height: height,
           child: DecoratedBox(
             decoration: BoxDecoration(
@@ -266,34 +268,21 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
     );
   }
 
-  /// 选中行「游标线 / 三角 / 时间」共用的 y
-  ///
-  /// 参考图实测：这条线在整行（圆角块）高度的约 70% 处——文字在线上方，
-  /// 线落在文字与下一条歌词之间的空档中间，看起来才是"这一行的中心线"，
-  /// 而不是贴着字底或贴到行底。
-  double _selectionLineY(Rect rect) {
-    final blockHeight =
-        rect.height + UiV2LyricPalette.blockVerticalPadding * 2;
-    final blockTop = rect.center.dy - blockHeight / 2;
-    return blockTop + blockHeight * UiV2LyricPalette.cursorLineFraction;
-  }
-
   /// 前景层：播放三角 + 行尾时间（与游标线/块同一垂直中心）
   Widget _selectionControls(
     BuildContext context,
     LyricSelectionDetails details,
     UiV2LyricStyle colors,
   ) {
-    final centerY = details.isDragging
-        ? _selectionLineY(details.lineRect)
-        : details.lineRect.center.dy;
+    // 控件组与游标线同一条水平中心线：都在可视区垂直正中
+    final centerY = details.anchorY;
     return Stack(
       fit: StackFit.expand,
       children: [
         Positioned(
           right: UiV2LyricPalette.controlRightInset,
-          top: centerY - 9,
-          height: 18,
+          top: centerY - 7,
+          height: 14,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -301,17 +290,17 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
                 onTap: details.onTap,
                 behavior: HitTestBehavior.opaque,
                 child: CustomPaint(
-                  size: const Size(9, 11),
+                  size: const Size(7, 9),
                   painter: _PlayTrianglePainter(colors.control),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 5),
               Text(
                 formatLyricClock(details.line.seekPosition),
                 style: TextStyle(
                   fontFamily: kFontBody,
                   fontFamilyFallback: kLyricFontFallback,
-                  fontSize: 11,
+                  fontSize: 9,
                   height: 1,
                   color: colors.control,
                   decoration: TextDecoration.none,

@@ -71,13 +71,13 @@ abstract final class UiV2LyricPalette {
   // ---------- 几何（逻辑像素） ----------
 
   /// 圆角块左右内缩
-  static const double blockInset = 16;
+  static const double blockInset = 11;
 
   /// 圆角块圆角
   static const double blockRadius = 8;
 
   /// 圆角块相对文本行框的上下留白（块高 ≈ 行框 + 2×此值）
-  static const double blockVerticalPadding = 10;
+  static const double blockVerticalPadding = 8;
 
   /// 游标线在整行块高度上的相对位置（0=块顶，1=块底）
   ///
@@ -86,29 +86,32 @@ abstract final class UiV2LyricPalette {
   static const double cursorLineFraction = 0.75;
 
   /// 游标线左端（比圆角块再缩进一点，不顶到块边）
-  static const double cursorLeftInset = 36;
+  static const double cursorLeftInset = 23;
 
   /// 游标线右端与三角/时间组之间的间隙
   static const double cursorControlGap = 16;
 
   /// 三角 + 行尾时间组的总宽度（用于给游标线让位，也用来给文字留安全带）
-  static const double controlWidth = 48;
+  static const double controlWidth = 30;
 
-  /// 三角/时间距右边缘
-  static const double controlRightInset = 16;
+  /// 三角/时间距屏幕右缘（= 块内缩 + 块内再缩 16）
+  static const double controlRightInset = blockInset + 16;
+
+  /// 文字右缘与控件组左缘之间的最小间距（复现预览的留白）
+  static const double textControlGap = 56;
 
   /// 普通行字号（当前播放行 = 此值 + [activeFontDelta]）
-  static const double inactiveFontSize = 19;
+  static const double inactiveFontSize = 15;
 
   /// 当前播放行相对普通行放大的字号差
   ///
   /// 参考图里当前播放行只比普通行高一点点（字高 38px vs 29px），
   /// 放大 3pt 就能复现；再大长句就会折行。
-  static const double activeFontDelta = 3;
+  static const double activeFontDelta = 2;
 
   /// 当前播放行字号（自适应缩放的基准）
   static const double activeFontSize = inactiveFontSize + activeFontDelta;
 
   /// 自动缩字号的下限（按当前播放行算，普通行再减 [activeFontDelta]）
-  static const double minActiveFontSize = 18;
+  static const double minActiveFontSize = 17;
 }
