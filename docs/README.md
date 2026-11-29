@@ -44,6 +44,7 @@
 | [features/car-lyrics.md](features/car-lyrics.md) | 车载歌词：蓝牙标题注入 + 车机判定（三态范围/位置） | 已实现(原生待真机) |
 | [features/playpage-lyrics.md](features/playpage-lyrics.md) | 播放页歌词三态（播放/拖动/松手）+ 宽屏右栏布局 + flutter_lyric 接入 | 现行(接入中) |
 | [features/bottom-dock-styles.md](features/bottom-dock-styles.md) | 底部停靠区三方案（经典/胶囊/迷你唱片）组件化 + 设置页真实渲染预览 | 方案待审 |
+| [features/settings-components.md](features/settings-components.md) | 设置组件：分组容器 + 组级 footer / 行级插槽 + divider 三档（迁移 settings_page 与底部栏） | 已实现（第一批） |
 
 ## 实现方案
 | 文档 | 说明 | 状态 |
