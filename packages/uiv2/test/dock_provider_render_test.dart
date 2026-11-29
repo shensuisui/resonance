@@ -147,4 +147,57 @@ void main() {
       });
     }
   });
+
+  group('预览与外壳播放条共存（回归）', () {
+    // 背景：预览如果渲染「非 clone」播放条，会和外壳那颗争用同一个 static
+    // GlobalKey（UiV2CapsulePlayerBar.barKey / UiV2MiniPlayerBar.barKey）。
+    // GlobalKey 被后来者搬走后，外壳那条在二级页就凭空消失，退回一级页才回来。
+    // 这里把「真实条 + 预览」放进同一棵树，等价于设置页叠在外壳 dock 上。
+    final cases = <(UiV2DockStyle, Type, Widget Function())>[
+      (
+        UiV2DockStyle.capsule,
+        UiV2CapsulePlayerBar,
+        () => const UiV2CapsulePlayerBar(wide: false, tablet: false),
+      ),
+      (
+        UiV2DockStyle.mini,
+        UiV2MiniPlayerBar,
+        () => const UiV2MiniPlayerBar(wide: false, tablet: false),
+      ),
+    ];
+    for (final c in cases) {
+      testWidgets('${c.$1.storageValue} 预览与真实播放条同树不冲突', (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.625;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(InMemoryDatabaseProvider()),
+            ],
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: UiV2DesignTheme.dark(),
+              home: UiV2Scope(
+                child: Scaffold(
+                  body: SingleChildScrollView(
+                    child: Column(
+                      children: [c.$3(), UiV2DockPreview(style: c.$1)],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 60));
+
+        // 没有 GlobalKey 冲突异常
+        expect(tester.takeException(), isNull);
+        // 真实条与预览条都在（各一颗）
+        expect(find.byType(c.$2), findsNWidgets(2));
+      });
+    }
+  });
 }

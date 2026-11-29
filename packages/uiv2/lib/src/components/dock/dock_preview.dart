@@ -83,6 +83,8 @@ class _PreviewDock extends StatelessWidget {
                 wide: false,
                 tablet: false,
                 applyBottomSafeArea: false,
+                // 预览不是真实播放条：置 clone，避免与外壳播放条共用 GlobalKey
+                clone: true,
               ),
               SizedBox(height: 10),
               UiV2CapsuleTabBar(),
@@ -99,6 +101,8 @@ class _PreviewDock extends StatelessWidget {
                 wide: false,
                 tablet: false,
                 applyBottomSafeArea: false,
+                // 预览不是真实播放条：置 clone，避免与外壳播放条共用 GlobalKey
+                clone: true,
               ),
               SizedBox(height: 20),
               UiV2TextTabBar(),
