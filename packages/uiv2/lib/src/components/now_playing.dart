@@ -75,10 +75,17 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
         // 卡片只向上长高 + 底边跟着 Tab 让位向下；不对内容做缩放
         final top = bar.top * (1 - v);
         final bottom = bar.bottom + (size.height - bar.bottom) * v;
-        // 圆角：上圆角分段 0→28→0，底部保持直角
+        // 起始圆角取播放条自身圆角（胶囊 22 / 迷你 21 / 经典 0）：
+        // 展开一开始卡片必须与真实条同形，否则第一帧圆角会跳。
+        final baseRadius = uiV2DockBarRadius(dockStyle);
+        // 圆角：上圆角 0–18% 涨到 28，82% 之后收回到 0；底部保持直角
         final topRadius = v < 0.18
-            ? 28.0 * (v / 0.18)
+            ? baseRadius + (28.0 - baseRadius) * (v / 0.18)
             : (v < 0.82 ? 28.0 : 28.0 * (1 - (v - 0.82) / 0.18));
+        // 宽度：0–30% 内从播放条矩形对称撑开到整屏（左右各让出 bar.left/right 的余量）
+        final horizT = (v / 0.30).clamp(0.0, 1.0);
+        final cardLeft = bar.left * (1 - horizT);
+        final cardRight = (size.width - bar.right) * (1 - horizT);
         // 播放条克隆完整到 10%，10–35% 淡出；播放页同窗口淡入，且页面在上层
         final cloneAlpha = 1 - ((v - 0.10) / 0.25).clamp(0.0, 1.0);
         final pageAlpha = loaded ? ((v - 0.10) / 0.25).clamp(0.0, 1.0) : 0.0;
@@ -93,7 +100,10 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
                 left: 0,
                 right: 0,
                 top: 0,
-                height: top <= 0 ? 0 : top,
+                // 多盖一个 topRadius：卡片上圆角挖掉的缺口也要被模糊，
+                // 否则缺口里露出未模糊的内容，视觉上就是那道亮楔形。
+                // 多出来的部分落在不透明卡片之下，看不见；矩形裁切保持不变。
+                height: top <= 0 ? 0 : top + topRadius,
                 child: ClipRect(
                   // BackdropFilter 是图像滤镜层，必须显式裁切；
                   // 只靠 Positioned.height 会把底部 Tab/系统栏也一起模糊。
@@ -113,8 +123,8 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
               ),
               Positioned(
                 key: const ValueKey('np_card'),
-                left: 0,
-                right: 0,
+                left: cardLeft,
+                right: cardRight,
                 top: top,
                 height: bottom - top,
                 child: ClipRRect(

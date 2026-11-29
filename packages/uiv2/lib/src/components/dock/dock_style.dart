@@ -42,6 +42,16 @@ double uiV2DockPlayerHeight(UiV2DockStyle style) => switch (style) {
       UiV2DockStyle.mini => 42,
     };
 
+/// 播放条自身的圆角（克隆到播放页时的起始圆角）。
+///
+/// 胶囊条上圆角 22、迷你条 21、经典通栏 0：展开动画一开始卡片必须与
+/// 真实播放条同形，否则第一帧会看到圆角跳变。
+double uiV2DockBarRadius(UiV2DockStyle style) => switch (style) {
+      UiV2DockStyle.classic => 0,
+      UiV2DockStyle.capsule => 22,
+      UiV2DockStyle.mini => 21,
+    };
+
 /// Tab 区高度（不含底部安全区）。
 double uiV2DockTabHeight(UiV2DockStyle style) => switch (style) {
       UiV2DockStyle.classic => 60,
