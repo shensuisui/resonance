@@ -14,7 +14,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:uiv2/src/components/dock/bottom_dock.dart';
 import 'package:uiv2/src/components/dock/dock_style.dart';
+import 'package:uiv2/src/components/dock/player_bar_capsule.dart';
 import 'package:uiv2/src/components/dock/player_bar_mini.dart';
+import 'package:uiv2/src/components/dock/tab_bar_capsule.dart';
 import 'package:uiv2/src/components/dock/tab_bar_text.dart';
 import 'package:uiv2/src/design/theme.dart';
 import 'package:uiv2/src/providers/providers.dart';
@@ -171,4 +173,36 @@ void main() {
     expect(find.byType(UiV2TextTabBar), findsNothing);
   });
 
+  testWidgets('胶囊方案底部留白：一级页 6、二级页 0（均叠安全区）', (tester) async {
+    tester.view.physicalSize = const Size(444, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final db = InMemoryDatabaseProvider();
+    await db.initialize();
+    await tester.pumpWidget(_host(
+      const UiV2BottomDock(
+        style: UiV2DockStyle.capsule,
+        wide: false,
+        tablet: false,
+        showTab: true,
+      ),
+      _overrides(db),
+    ));
+    await tester.pump();
+    final tabRect = tester.getRect(find.byType(UiV2CapsuleTabBar));
+    expect(tabRect.bottom, 900 - 24 - 6);
+
+    await tester.pumpWidget(_host(
+      const UiV2BottomDock(
+        style: UiV2DockStyle.capsule,
+        wide: false,
+        tablet: false,
+        showTab: false,
+      ),
+      _overrides(db),
+    ));
+    await tester.pump();
+    final barRect = tester.getRect(find.byType(UiV2CapsulePlayerBar));
+    expect(barRect.bottom, 900 - 24);
+  });
 }

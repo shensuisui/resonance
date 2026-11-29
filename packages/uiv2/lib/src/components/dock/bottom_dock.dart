@@ -164,8 +164,13 @@ class UiV2BottomDock extends ConsumerWidget {
       );
     }
 
+    // 胶囊方案：底部留白一级页 安全区+6、二级页 安全区+0。
     return Padding(
-      padding: EdgeInsets.only(left: 15, right: 15, bottom: bottomInset + 14),
+      padding: EdgeInsets.only(
+        left: 15,
+        right: 15,
+        bottom: bottomInset + (showTab ? 6 : 0),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
