@@ -59,6 +59,7 @@ export 'src/components/car_lyrics_section.dart';
 export 'src/components/sheets.dart';
 export 'src/components/sync_section.dart';
 export 'src/components/shell_parts.dart';
+export 'src/components/setting_group.dart';
 export 'src/components/surfaces.dart';
 export 'src/services/file_pickers.dart';
 export 'src/services/car_lyrics_service.dart';
