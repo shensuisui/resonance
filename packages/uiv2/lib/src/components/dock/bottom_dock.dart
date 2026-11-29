@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../design/tokens.dart';
 import '../now_playing_flow.dart';
 import '../player_bar.dart';
 import '../shell_parts.dart';
@@ -123,6 +124,7 @@ class UiV2BottomDock extends ConsumerWidget {
       );
     }
 
+    final t = UiV2Theme.of(context);
     final player = _FadingPlayer(
       child: uiV2DockPlayer(
         style,
@@ -131,12 +133,36 @@ class UiV2BottomDock extends ConsumerWidget {
         applyBottomSafeArea: false,
       ),
     );
-    final tab = showTab
-        ? _PushedTab(
-            travel: uiV2DockTabHeight(style) + bottomInset,
-            child: uiV2DockTabBar(style),
-          )
-        : null;
+
+    // 迷你方案：播放条左右留 15；纯文字 Tab 通栏到屏边、直角、不透明并贴底
+    // （含底部安全区），条与 Tab 之间无间距。
+    if (style == UiV2DockStyle.mini) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: EdgeInsets.only(
+              left: 15,
+              right: 15,
+              bottom: showTab ? 0 : bottomInset,
+            ),
+            child: player,
+          ),
+          if (showTab)
+            _PushedTab(
+              travel: uiV2DockTabHeight(style) + bottomInset,
+              child: Container(
+                color: t.surface,
+                padding: EdgeInsets.only(bottom: bottomInset),
+                child: SizedBox(
+                  height: uiV2DockTabHeight(style),
+                  child: uiV2DockTabBar(style),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
 
     return Padding(
       padding: EdgeInsets.only(left: 15, right: 15, bottom: bottomInset + 14),
@@ -144,9 +170,12 @@ class UiV2BottomDock extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           player,
-          if (tab != null) ...[
+          if (showTab) ...[
             SizedBox(height: uiV2DockGap(style)),
-            tab,
+            _PushedTab(
+              travel: uiV2DockTabHeight(style) + bottomInset,
+              child: uiV2DockTabBar(style),
+            ),
           ],
         ],
       ),

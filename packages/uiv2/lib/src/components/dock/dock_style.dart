@@ -63,7 +63,7 @@ double uiV2DockTabHeight(UiV2DockStyle style) => switch (style) {
 double uiV2DockGap(UiV2DockStyle style) => switch (style) {
       UiV2DockStyle.classic => 0,
       UiV2DockStyle.capsule => 10,
-      UiV2DockStyle.mini => 20,
+      UiV2DockStyle.mini => 0,
     };
 
 /// 停靠区左右留白（经典通栏贴边为 0）。

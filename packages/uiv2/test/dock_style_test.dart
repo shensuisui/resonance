@@ -39,10 +39,10 @@ void main() {
       expect(uiV2DockTabHeight(UiV2DockStyle.mini), 44);
     });
 
-    test('播放条与 Tab 间距：经典 0 / 胶囊 10 / 迷你 20', () {
+    test('播放条与 Tab 间距：经典 0 / 胶囊 10 / 迷你 0（文字 Tab 贴条）', () {
       expect(uiV2DockGap(UiV2DockStyle.classic), 0);
       expect(uiV2DockGap(UiV2DockStyle.capsule), 10);
-      expect(uiV2DockGap(UiV2DockStyle.mini), 20);
+      expect(uiV2DockGap(UiV2DockStyle.mini), 0);
     });
 
     test('左右留白：仅经典贴边为 0，其余 15', () {
@@ -68,11 +68,11 @@ void main() {
             wide: false, showTab: true, bottomInset: 0),
         163,
       );
-      // 迷你：42 + 44 + 20 + 16 = 122
+      // 迷你：42 + 44 + 0 + 16 = 102
       expect(
         uiV2ToastBottomOffset(UiV2DockStyle.mini,
             wide: false, showTab: true, bottomInset: 0),
-        122,
+        102,
       );
       // 无 Tab 时不加 Tab 与间距
       expect(

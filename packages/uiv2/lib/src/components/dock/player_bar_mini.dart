@@ -15,7 +15,7 @@ import '../now_playing_flow.dart';
 import '../rows.dart';
 import '../sheets.dart';
 
-/// 迷你播放条：高 42、圆角 14/18；黑胶唱片 39（奶白 26）；进度环 21 / 线宽 1.6 / 三角 9；
+/// 迷你播放条：高 42、四角统一圆角 21；黑胶唱片 39（奶白 26）；进度环 21 / 线宽 1.6 / 三角 9；
 /// 队列按钮 17，两按钮间距 20，右侧留白 20。
 class UiV2MiniPlayerBar extends ConsumerWidget {
   /// 布局档位（保留统一签名；迷你条仅窄屏使用）
@@ -101,12 +101,7 @@ class UiV2MiniPlayerBar extends ConsumerWidget {
         decoration: BoxDecoration(
           color: t.surface2.withValues(alpha: 0.92),
           border: Border.all(color: t.line),
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(14),
-            topRight: Radius.circular(14),
-            bottomLeft: Radius.circular(18),
-            bottomRight: Radius.circular(18),
-          ),
+          borderRadius: BorderRadius.circular(21),
           boxShadow: t.shadow2,
         ),
         child: Row(
