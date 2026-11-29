@@ -18,6 +18,8 @@ import '../design/network_image.dart';
 import '../design/tokens.dart';
 import '../design/typography.dart';
 import '../providers/providers.dart';
+import 'dock/bottom_dock.dart';
+import 'dock/dock_style.dart';
 import 'now_playing_flow.dart';
 import 'now_playing_lyrics.dart';
 import 'player_bar.dart';
@@ -60,6 +62,7 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
         if (v <= 0 && !open) return const SizedBox.shrink();
         final size = MediaQuery.sizeOf(context);
         final t = UiV2Theme.of(context);
+        final dockStyle = ref.watch(dockStyleProvider);
         final loaded = ref.watch(currentSongProvider) != null;
         final bar =
             _flow.barRect ??
@@ -145,16 +148,11 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
                         left: 0,
                         right: 0,
                         top: 0,
-                        height: UiV2Metrics.playerBarHeight,
+                        height: uiV2DockPlayerHeight(dockStyle),
                         child: IgnorePointer(
                           child: Opacity(
                             opacity: cloneAlpha,
-                            child: const UiV2PlayerBar(
-                              wide: false,
-                              tablet: false,
-                              applyBottomSafeArea: false,
-                              clone: true,
-                            ),
+                            child: uiV2DockCloneBar(dockStyle),
                           ),
                         ),
                       ),

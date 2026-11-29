@@ -14,14 +14,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../components/now_playing.dart';
-import '../components/player_bar.dart';
+import '../components/dock/bottom_dock.dart';
+import '../components/dock/dock_style.dart';
 import '../components/shell_parts.dart';
 import '../components/sheets.dart';
 import '../components/rows.dart';
 import '../design/icons.dart';
 import '../design/tokens.dart';
 import '../providers/providers.dart';
-import '../components/now_playing_flow.dart';
 import '../route/drag_back.dart';
 import '../router.dart';
 
@@ -119,28 +119,42 @@ class _UiV2AppShellState extends ConsumerState<UiV2AppShell> {
       ],
     );
 
-    final main = Column(
-      children: [
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (wide)
-                UiV2Sidebar(expanded: desktop, showBack: showBack && desktop),
-              Expanded(child: content),
-            ],
-          ),
-        ),
-        _FadingPlayerBar(
-          wide: wide,
-          tablet: tablet,
-          applyBottomSafeArea:
-              wide || !kRootMobile.contains(nav.current.name),
-        ),
-        if (!wide && kRootMobile.contains(nav.current.name))
-          const _PushedTabBar(),
-      ],
+    final dockStyle = ref.watch(dockStyleProvider);
+    final dock = UiV2BottomDock(
+      style: dockStyle,
+      wide: wide,
+      tablet: tablet,
+      showTab: !wide && kRootMobile.contains(nav.current.name),
     );
+    // 悬浮方案（窄屏胶囊/迷你）Dock 浮在内容之上，内容可滚到其下方；
+    // 经典通栏与宽屏保持「内容 + Dock」列布局，Dock 不重叠内容。
+    // 窄屏所有方案（含经典）一律 Stack 悬浮：Dock 盖在内容上、内容可滚到其下方。
+    final bool floatingDock = !wide;
+    final Widget main = floatingDock
+        ? Stack(
+            children: [
+              Positioned.fill(child: content),
+              Positioned(left: 0, right: 0, bottom: 0, child: dock),
+            ],
+          )
+        : Column(
+            children: [
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (wide)
+                      UiV2Sidebar(
+                        expanded: desktop,
+                        showBack: showBack && desktop,
+                      ),
+                    Expanded(child: content),
+                  ],
+                ),
+              ),
+              dock,
+            ],
+          );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // 状态栏/导航栏样式跟着主题走：深色界面配浅色图标（否则深底深字看不见），
@@ -167,7 +181,12 @@ class _UiV2AppShellState extends ConsumerState<UiV2AppShell> {
               ),
               const UiV2NowPlayingOverlay(),
               UiV2ToastHost(
-                bottomOffset: UiV2Metrics.playerBarHeight + (wide ? 60 : 76),
+                bottomOffset: uiV2ToastBottomOffset(
+                  ref.watch(dockStyleProvider),
+                  wide: wide,
+                  showTab: !wide && kRootMobile.contains(nav.current.name),
+                  bottomInset: MediaQuery.paddingOf(context).bottom,
+                ),
               ),
             ],
           ),
@@ -233,59 +252,3 @@ class _FloatBack extends StatelessWidget {
   }
 }
 
-
-/// 底部 Tab：随播放页展开进度整体下移
-class _PushedTabBar extends ConsumerWidget {
-  const _PushedTabBar();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final flow = ref.watch(nowPlayingFlowProvider);
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return ListenableBuilder(
-      listenable: flow,
-      builder: (context, _) {
-        final offset = flow.value * (UiV2Metrics.tabBarHeight + bottomInset);
-        return Transform.translate(
-          offset: Offset(0, offset),
-          child: IgnorePointer(
-            ignoring: flow.value > 0.1,
-            child: const UiV2TabBar(),
-          ),
-        );
-      },
-    );
-  }
-}
-
-
-/// 播放条：播放页展开前 10% 后开始淡出，与克隆层同步
-class _FadingPlayerBar extends ConsumerWidget {
-  final bool wide;
-  final bool tablet;
-  final bool applyBottomSafeArea;
-  const _FadingPlayerBar({
-    required this.wide,
-    required this.tablet,
-    required this.applyBottomSafeArea,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final flow = ref.watch(nowPlayingFlowProvider);
-    return ListenableBuilder(
-      listenable: flow,
-      builder: (context, _) {
-        final fade = 1 - ((flow.value - 0.10) / 0.25).clamp(0.0, 1.0);
-        return Opacity(
-          opacity: fade,
-          child: UiV2PlayerBar(
-            wide: wide,
-            tablet: tablet,
-            applyBottomSafeArea: applyBottomSafeArea,
-          ),
-        );
-      },
-    );
-  }
-}

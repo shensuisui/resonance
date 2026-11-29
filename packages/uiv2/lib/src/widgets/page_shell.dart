@@ -5,8 +5,11 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../components/dock/dock_style.dart';
 import '../design/tokens.dart';
 import '../design/typography.dart';
+import '../providers/providers.dart';
+import '../router.dart';
 
 /// 页面左右留白（--gutter）
 double uiV2GutterFor(double width) {
@@ -43,12 +46,24 @@ class PageShell extends ConsumerWidget {
     final floatBackSpace =
         width >= UiV2Breakpoints.wide && width < UiV2Breakpoints.desktop;
 
+    // 悬浮底栏（窄屏胶囊/迷你）会盖住内容底部，这里预留等高的滚动余量。
+    final dockStyle = ref.watch(dockStyleProvider);
+    final nav = ref.watch(navProvider);
+    final showTab = kRootMobile.contains(nav.current.name);
+    final double dockReserve =
+        (width < UiV2Breakpoints.wide)
+            ? uiV2DockPlayerHeight(dockStyle) +
+                uiV2DockGap(dockStyle) +
+                (showTab ? uiV2DockTabHeight(dockStyle) : 0) +
+                22
+            : 0;
+
     final content = Padding(
       padding: EdgeInsets.fromLTRB(
         gutter,
         topPadding + (floatBackSpace ? 56 : 0),
         gutter,
-        UiV2Spacing.s8,
+        UiV2Spacing.s8 + dockReserve,
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(

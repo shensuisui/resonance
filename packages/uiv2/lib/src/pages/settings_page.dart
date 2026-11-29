@@ -84,6 +84,46 @@ class SettingsPage extends ConsumerWidget {
             ),
           ),
 
+          // ---------- 底部栏 ----------
+          UiV2Section(
+            title: '底部栏',
+            child: UiV2Panel(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  Builder(
+                    builder: (context) {
+                      final style = ref.watch(dockStyleProvider);
+                      final seg = UiV2Segmented(
+                        options: const [
+                          ('classic', '经典通栏'),
+                          ('capsule', '胶囊悬浮'),
+                          ('mini', '迷你唱片'),
+                        ],
+                        value: style.storageValue,
+                        expand: narrow,
+                        onChanged: (v) => ref
+                            .read(dockStyleProvider.notifier)
+                            .setStyle(UiV2DockStyle.fromStorage(v)),
+                      );
+                      return UiV2ListRow(
+                        label: '固定栏样式',
+                        hint: '窄屏三方案可切换；宽屏固定经典通栏',
+                        divider: false,
+                        trailing: narrow ? null : seg,
+                        below: narrow ? seg : null,
+                      );
+                    },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: UiV2DockPreview(style: ref.watch(dockStyleProvider)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
           // ---------- 播放 ----------
           UiV2Section(
             title: '播放',

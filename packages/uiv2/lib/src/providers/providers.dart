@@ -22,6 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../components/dock/dock_style.dart';
 import '../data/catalog.dart';
 import '../services/car_lyrics_service.dart';
 import '../services/file_pickers.dart';
@@ -341,6 +342,34 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
 /// 主题模式 Provider
 final themeModeProvider =
     NotifierProvider<ThemeModeNotifier, ThemeMode>(ThemeModeNotifier.new);
+
+/// 底部停靠区方案（窄屏生效；宽屏固定经典通栏）
+class DockStyleNotifier extends Notifier<UiV2DockStyle> {
+  /// settings 表键名
+  static const String key = 'dock_style';
+
+  @override
+  UiV2DockStyle build() {
+    load();
+    return UiV2DockStyle.classic;
+  }
+
+  /// 从 settings 恢复
+  Future<void> load() async {
+    final raw = await ref.read(settingsDaoProvider).get(key);
+    state = UiV2DockStyle.fromStorage(raw);
+  }
+
+  /// 设置方案并持久化
+  Future<void> setStyle(UiV2DockStyle style) async {
+    state = style;
+    await ref.read(settingsDaoProvider).set(key, style.storageValue);
+  }
+}
+
+/// 底部停靠区方案 Provider
+final dockStyleProvider =
+    NotifierProvider<DockStyleNotifier, UiV2DockStyle>(DockStyleNotifier.new);
 
 /// 仅 Wi-Fi 下载（原型 store.wifiOnly）
 class WifiOnlyNotifier extends Notifier<bool> {
