@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:uiv2/src/app_router.dart';
+import 'package:uiv2/src/components/dock/bottom_dock.dart';
 import 'package:uiv2/src/components/player_bar.dart';
 import 'package:uiv2/src/components/shell_parts.dart';
 import 'package:uiv2/src/design/theme.dart';
@@ -159,7 +160,14 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 600));
 
-    UiV2PlayerBar playerBar() => tester.widget(find.byType(UiV2PlayerBar));
+    // 设置页内嵌了播放条预览（clone），整棵树会有两个 UiV2PlayerBar；
+    // 这里只取外壳底部停靠区里的那一个，避免 “Too many elements”。
+    UiV2PlayerBar playerBar() => tester.widget<UiV2PlayerBar>(
+      find.descendant(
+        of: find.byType(UiV2BottomDock),
+        matching: find.byType(UiV2PlayerBar),
+      ),
+    );
     expect(playerBar().applyBottomSafeArea, isFalse);
     // 一级页只有最底部 TabBar 消费安全区：4px 基础间距 + 24px 手势区。
     final tabBarContainer = tester
