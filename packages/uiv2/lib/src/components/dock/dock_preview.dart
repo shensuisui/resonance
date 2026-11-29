@@ -32,16 +32,17 @@ class UiV2DockPreview extends ConsumerWidget {
         borderRadius: UiV2Radii.brLg,
         border: Border.all(color: t.line),
       ),
+      // 用 FittedBox 等比缩到容器内：三种方案的自然高度不同（经典通栏最高），
+      // 固定 scale 会让最高的经典方案超出 176 高度、在调试模式下画出黄黑溢出条。
+      // 交给 FittedBox 按 maxWidth/height 取更小的缩放比，既保留真实组件又能保证
+      // 任何方案都不越界。
       child: IgnorePointer(
         child: Align(
           alignment: Alignment.bottomCenter,
-          child: Transform.scale(
-            scale: 0.8,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
             alignment: Alignment.bottomCenter,
-            child: SizedBox(
-              width: 400,
-              child: _PreviewDock(style: style),
-            ),
+            child: SizedBox(width: 400, child: _PreviewDock(style: style)),
           ),
         ),
       ),

@@ -23,9 +23,8 @@ void main() {
     db = InMemoryDatabaseProvider();
   });
 
-  ProviderContainer newContainer() => ProviderContainer(
-        overrides: [appDatabaseProvider.overrideWithValue(db)],
-      );
+  ProviderContainer newContainer() =>
+      ProviderContainer(overrides: [appDatabaseProvider.overrideWithValue(db)]);
 
   group('dockStyleProvider 持久化', () {
     test('默认经典；setStyle 更新状态并写入 dock_style', () async {
@@ -88,6 +87,63 @@ void main() {
         await tester.pump(const Duration(milliseconds: 60));
         expect(tester.takeException(), isNull);
         expect(find.byType(UiV2DockPreview), findsOneWidget);
+      });
+    }
+  });
+
+  group('预览自适应缩放（回归）', () {
+    // 背景：预览框高度固定 176，三种方案的自然高度不同（经典通栏最高）。
+    // 旧实现用固定 Transform.scale(0.8)，经典方案在真机上会超出 12px，
+    // 调试模式画出黄黑溢出条（真机截图见 .dsh/tmp/dock_fix_*.png）。
+    // 注意：测试环境里字体是 Ahem，复现不出那 12px，故这里按「结构」约束：
+    // 预览必须用 FittedBox(scaleDown, bottomCenter) 自适应，不能再退回固定缩放。
+    for (final style in UiV2DockStyle.values) {
+      testWidgets('${style.storageValue} 预览用 FittedBox 等比缩放且高度 176', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.625;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(InMemoryDatabaseProvider()),
+            ],
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: UiV2DesignTheme.dark(),
+              home: UiV2Scope(
+                child: Scaffold(
+                  body: SingleChildScrollView(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: UiV2DockPreview(style: style),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 60));
+
+        expect(tester.takeException(), isNull);
+        // 预览框高度固定 176
+        expect(tester.getSize(find.byType(UiV2DockPreview)).height, 176);
+        // 内部必须有一个 scaleDown + bottomCenter 的 FittedBox（自适应缩放，不越界）
+        expect(
+          find.descendant(
+            of: find.byType(UiV2DockPreview),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is FittedBox &&
+                  w.fit == BoxFit.scaleDown &&
+                  w.alignment == Alignment.bottomCenter,
+            ),
+          ),
+          findsOneWidget,
+        );
       });
     }
   });
