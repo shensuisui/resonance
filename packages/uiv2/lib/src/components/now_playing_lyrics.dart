@@ -229,8 +229,7 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
   ) {
     final rect = details.lineRect;
     if (details.isDragging) {
-      // 落在文字行框下沿下方一点：既不会穿过字形，也不会贴到下一条歌词
-      final y = rect.bottom + UiV2LyricPalette.cursorDropBelowLine;
+      final y = _selectionLineY(rect);
       return Stack(
         children: [
           Positioned(
@@ -267,15 +266,27 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
     );
   }
 
+  /// 选中行「游标线 / 三角 / 时间」共用的 y
+  ///
+  /// 参考图实测：这条线在整行（圆角块）高度的约 70% 处——文字在线上方，
+  /// 线落在文字与下一条歌词之间的空档中间，看起来才是"这一行的中心线"，
+  /// 而不是贴着字底或贴到行底。
+  double _selectionLineY(Rect rect) {
+    final blockHeight =
+        rect.height + UiV2LyricPalette.blockVerticalPadding * 2;
+    final blockTop = rect.center.dy - blockHeight / 2;
+    return blockTop + blockHeight * UiV2LyricPalette.cursorLineFraction;
+  }
+
   /// 前景层：播放三角 + 行尾时间（与游标线/块同一垂直中心）
   Widget _selectionControls(
     BuildContext context,
     LyricSelectionDetails details,
     UiV2LyricStyle colors,
   ) {
-    final centerY =
-        details.lineRect.center.dy +
-        (details.isDragging ? UiV2LyricPalette.cursorDropBelowLine : 0);
+    final centerY = details.isDragging
+        ? _selectionLineY(details.lineRect)
+        : details.lineRect.center.dy;
     return Stack(
       fit: StackFit.expand,
       children: [

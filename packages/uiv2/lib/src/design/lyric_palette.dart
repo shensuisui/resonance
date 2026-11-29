@@ -79,11 +79,11 @@ abstract final class UiV2LyricPalette {
   /// 圆角块相对文本行框的上下留白（块高 ≈ 行框 + 2×此值）
   static const double blockVerticalPadding = 10;
 
-  /// 游标线在行框下沿再往下多少
+  /// 游标线在整行块高度上的相对位置（0=块顶，1=块底）
   ///
-  /// 行框是按 line-height 算的（比字形高），所以「行框下沿 + 2」正好压在字形
-  /// 下面一点，不会穿字；三角与时间也按这条线居中（用户要求同一中心线）。
-  static const double cursorDropBelowLine = 2;
+  /// 参考图实测约 0.70：文字在线上方，线落在文字与下一条之间的空档中间。
+  /// 三角与时间也按这条线居中（用户要求同一中心线）。
+  static const double cursorLineFraction = 0.75;
 
   /// 游标线左端（比圆角块再缩进一点，不顶到块边）
   static const double cursorLeftInset = 36;
