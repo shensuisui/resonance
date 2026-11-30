@@ -138,7 +138,7 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
   /// 拖动开始/结束时切换选中行文字色（库只暴露一个 selectedTextColor）
   bool _onScroll(ScrollNotification notification) {
     final dragging = switch (notification) {
-      // 只有手势拖动才算「拖动中」；跟随播放/吸附的动画滚动不算
+    // 只有手势拖动才算「拖动中」；跟随播放/吸附的动画滚动不算
       ScrollStartNotification(:final dragDetails) => dragDetails != null,
       ScrollUpdateNotification(:final dragDetails) => dragDetails != null,
       ScrollEndNotification() => false,
@@ -211,8 +211,8 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
       countdown: const LyricCountdown.none(),
       selectionSnapMode: LyricSelectionSnapMode.afterScroll,
       selectionSnapDelay: const Duration(milliseconds: 260),
-      // 松手不自动回播放行：块会一直留着，只有点击某行才 seek 并恢复跟随
-      resumeDelay: null,
+      // 松手5s后自动回播放行
+      resumeDelay: const Duration(milliseconds: 5000),
       resumeOnTap: true,
       selectionBackgroundBuilder: (context, details) =>
           _selectionDecoration(context, details, colors),
@@ -222,11 +222,9 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
   }
 
   /// 背景层：拖动中画游标线，松手后画圆角块
-  Widget _selectionDecoration(
-    BuildContext context,
-    LyricSelectionDetails details,
-    UiV2LyricStyle colors,
-  ) {
+  Widget _selectionDecoration(BuildContext context,
+      LyricSelectionDetails details,
+      UiV2LyricStyle colors,) {
     final rect = details.lineRect;
     // 游标线不跟文字走：永远钉在歌词可视区的垂直正中（库给的 anchorY）
     final centerY = details.anchorY;
@@ -269,11 +267,9 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
   }
 
   /// 前景层：播放三角 + 行尾时间（与游标线/块同一垂直中心）
-  Widget _selectionControls(
-    BuildContext context,
-    LyricSelectionDetails details,
-    UiV2LyricStyle colors,
-  ) {
+  Widget _selectionControls(BuildContext context,
+      LyricSelectionDetails details,
+      UiV2LyricStyle colors,) {
     // 控件组与游标线同一条水平中心线：都在可视区垂直正中
     final centerY = details.anchorY;
     return Stack(
@@ -350,10 +346,10 @@ class _PlayTrianglePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final path = Path()
       ..moveTo(0, 0)
-      ..lineTo(size.width, size.height / 2)
-      ..lineTo(0, size.height)
+      ..lineTo(size.width, size.height / 2)..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(path, Paint()..color = color);
+    canvas.drawPath(path, Paint()
+      ..color = color);
   }
 
   @override
