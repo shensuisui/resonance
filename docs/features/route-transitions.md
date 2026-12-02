@@ -6,6 +6,8 @@
 ## 1. 移动端（窄屏 < 768dp）：卡片推入 + 全屏拖拽返回
 
 - 路由：`CardPage<T>` → `CardPageRoute<T>`（`packages/uiv2/lib/src/route/card_page.dart`）。
+- **统一位移层**：`UiV2CardTransition` + `CardCoveredTransitionMixin`（`packages/uiv2/lib/src/route/card_transition.dart`）。二级页 `cardTransitionSelfEnabled=true`（自身推入 + 被覆盖位移）；一级页 `RootPageRoute` 为 false（只做被覆盖位移）。修复此前「我的 → 设置」时被覆盖一级页完全不动（实测 A 位移 0px）的缺陷。
+- **弹簧模拟首帧判定**：`ArrivingSimulation.isDone(0)` 曾因起点值 0 命中 `v<=0` 而返回 true；Ticker 首帧恰好以 `elapsed=0` 回调，控制器会当帧判定动画完成、位移整段消失。已在 `motion.dart` 对 `time<=0` 直接返回 false，并加单测。
 - 弹簧：`pushSpring` 300ms 临界阻尼，初速 9；时长由 `settlingTimeOf` 求出（本机 3.47 库解 449ms，规格估算 459ms）。
 - 新页位移 `dx=(1-progress-overdrag)*width`，对齐物理像素；被覆盖页 `-0.3*width*secondary` + 10% 黑遮罩；超椭圆裁剪（`RSuperellipse` + `MediaQuery.displayCornerRadiiOf`）。
 - 前缘阴影：4% 黑、sigma 12、stops [0,1/6,1/3,1/2,2/3,1]，仅入场绘制。
@@ -22,7 +24,7 @@
 
 ## 3. 实测
 
-- 模拟器 release：手机 360dp 录屏逐帧可见卡片从右滑入、底层页左移；左→右拖拽可返回。
+- 验证：widget 集成测试（800×600 画布）Root A.x 392.9→152.9（-240px=30%×800），B 同时连续滑入；真机 411dp 运行时探针显示 RootPageRoute 的 `secondaryAnimation` 0→1，A 的 `coveredDx` 最终 ≈ -123px（30%×411）。修复前同路径 A 实测 0px。左→右拖拽可返回。
 - 模拟器切 1600×1000（桌面形态）：设置页淡入，底层“我的”页全程不动。
 
 ## 4. 待实现（大屏 sheet）

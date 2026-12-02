@@ -1,8 +1,10 @@
 /// go_router 桥：首屏页不播转场（时长 0）
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'card_transition.dart';
 import 'route_surface.dart';
 
 /// 一级页（每个 tab 的首屏）
@@ -19,12 +21,31 @@ class RootPage<T> extends Page<T> {
 }
 
 /// 零时长根路由
-class RootPageRoute<T> extends PageRoute<T> {
+///
+/// 自身不播推入动画（transitionDuration = 0），但作为被覆盖页仍要跟随
+/// 二级页的 secondaryAnimation 左移 30% 并压暗——复用 [CardCoveredTransitionMixin]。
+class RootPageRoute<T> extends PageRoute<T> with CardCoveredTransitionMixin<T> {
   /// 页面构造器
   final WidgetBuilder builder;
 
+  /// 无拖拽返回，被覆盖位移的超量恒为 0
+  final ValueNotifier<double> _zeroOverdrag = ValueNotifier<double>(0);
+
   /// 构造
   RootPageRoute({required this.builder, super.settings});
+
+  @override
+  ValueListenable<double> get cardTransitionOverdrag => _zeroOverdrag;
+
+  /// 一级页只做被覆盖位移，不做自身推入
+  @override
+  bool get cardTransitionSelfEnabled => false;
+
+  @override
+  void dispose() {
+    _zeroOverdrag.dispose();
+    super.dispose();
+  }
 
   @override
   Duration get transitionDuration => Duration.zero;

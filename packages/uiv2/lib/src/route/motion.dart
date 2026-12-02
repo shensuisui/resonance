@@ -33,13 +33,22 @@ class ArrivingSimulation extends Simulation {
   ArrivingSimulation(this.inner);
 
   @override
-  double x(double time) => inner.x(time);
+  double x(double time) {
+    final v = inner.x(time);
+    // 收敛到容差内时吸附到精确端点，避免停在 0.999 留下亚像素位移
+    if (v >= 1.0 - tolerance.distance) return 1.0;
+    if (v <= tolerance.distance) return 0.0;
+    return v;
+  }
 
   @override
   double dx(double time) => inner.dx(time);
 
   @override
   bool isDone(double time) {
+    // Ticker 首帧以 elapsed=0 回调；此时起点值必然不越界，若按 v<=0 判定
+    // 会被误判为「已完成」，导致转场首帧直接跳到终点（位移动画消失）。
+    if (time <= 0.0) return false;
     final v = inner.x(time);
     if (v <= 0.0 || v >= 1.0) return true;
     return inner.isDone(time);

@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 
 import 'card_route.dart';
+import 'card_transition.dart';
 import 'drag_back.dart';
 import 'route_surface.dart';
 
@@ -24,7 +25,7 @@ class CardPage<T> extends Page<T> {
 
 /// 卡片路由
 class CardPageRoute<T> extends PageRoute<T>
-    with DragBackRouteMixin<T>, CardRouteMixin<T> {
+    with DragBackRouteMixin<T>, CardCoveredTransitionMixin<T>, CardRouteMixin<T> {
   /// 页面构造器
   final WidgetBuilder builder;
 

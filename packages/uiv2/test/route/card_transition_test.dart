@@ -53,6 +53,17 @@ void main() {
     expect(v >= 1.0 || v <= 0.0, isTrue);
   });
 
+  test('ArrivingSimulation 首帧 elapsed=0 不应判定为完成', () {
+    // Ticker 首帧以 elapsed=0 回调，起点值 0；若 isDone(0)=true 会让
+    // 转场控制器在首帧直接跳到终点，位移动画整体消失。
+    final sim = ArrivingSimulation(
+      SpringSimulation(pushSpring, 0, 1, pushSpeed, tolerance: settleTolerance),
+    );
+    expect(sim.isDone(0), isFalse);
+    expect(sim.isDone(0.05), isFalse);
+    expect(sim.x(1.0), 1.0);
+  });
+
   test('拖拽：正向夹宽、反向橡皮筋、pop 阈值', () {
     expect(dragOffsetFor(50, 400), 50);
     expect(dragOffsetFor(500, 400), 400);

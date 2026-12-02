@@ -342,7 +342,9 @@ void main() {
     // 系统返回：出栈二级页，回到「我的」
     await tester.binding.handlePopRoute();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+    // 卡片 pop 弹簧约 449ms；此前 isDone(0) 缺陷让 pop 瞬间完成，
+    // 旧断言 400ms 掩盖了真实时长。这里等到 600ms 再断言。
+    await tester.pump(const Duration(milliseconds: 600));
     expect(
       container.read(navProvider).current.name,
       'profile',
