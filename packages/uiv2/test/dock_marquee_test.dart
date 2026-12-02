@@ -1,4 +1,4 @@
-/// 迷你播放条文字区（歌手 · 歌名）的滚动与渐隐回归测试。
+/// 迷你播放条文字区（歌手 - 歌曲名）的滚动与渐隐回归测试。
 ///
 /// 背景：需求要求迷你条把「歌手 + 歌名」放一行，超宽时循环滚动、两端轻微渐隐。
 /// 这里锁定两点：
@@ -62,7 +62,8 @@ Widget _host(Widget child, List<Override> overrides) => ProviderScope(
         theme: UiV2DesignTheme.dark(),
         home: Scaffold(
           body: Center(
-            child: SizedBox(width: 200, child: child),
+            // 260 宽：占位「未在播放」放得下，长标题仍超宽。
+            child: SizedBox(width: 260, child: child),
           ),
         ),
       ),
@@ -105,7 +106,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    final full = 'Fleetwood Mac · $longTitle';
+    final full = 'Fleetwood Mac - $longTitle';
     // 超宽时应有渐隐。
     expect(
       find.descendant(

@@ -16,7 +16,7 @@ import '../now_playing_flow.dart';
 import '../rows.dart';
 import '../sheets.dart';
 
-/// 迷你播放条：高 45、四角统一圆角 22.5；黑胶唱片 39（奶白 26）；进度环 21 / 线宽 1.6 / 三角 9；
+/// 迷你播放条：高 45、四角统一圆角 22.5；黑胶唱片 44（奶白 29）；进度环 23.5 / 线宽 1.6 / 三角 7；
 /// 队列按钮 17，两按钮间距 20，右侧留白 20。
 class UiV2MiniPlayerBar extends ConsumerWidget {
   /// 布局档位（保留统一签名；迷你条仅窄屏使用）
@@ -100,8 +100,9 @@ class UiV2MiniPlayerBar extends ConsumerWidget {
         height: uiV2DockPlayerHeight(UiV2DockStyle.mini),
         padding: const EdgeInsets.only(right: 20),
         decoration: BoxDecoration(
-          color: t.surface2.withValues(alpha: 0.92),
-          border: Border.all(color: t.line),
+          // 播放区背景改为不透明（配合底部蒙层，避免列表内容透出）。
+          color: t.surface2,
+          // 参考图播放条无描边：只靠半透明底与阴影区分边界。
           borderRadius:
               BorderRadius.circular(uiV2DockBarRadius(UiV2DockStyle.mini)),
           boxShadow: t.shadow2,
@@ -111,6 +112,8 @@ class UiV2MiniPlayerBar extends ConsumerWidget {
             const _VinylDisc(),
             const SizedBox(width: 10),
             const Expanded(child: _MiniMarquee()),
+            // 文字滚动区与播放按钮之间留白，避免长标题滚动时贴到按钮上。
+            const SizedBox(width: 12),
             _MiniPlayRing(hasTrack: hasTrack),
             const SizedBox(width: 20),
             UiV2IconButton(
@@ -142,8 +145,8 @@ class _VinylDisc extends ConsumerWidget {
         ? null
         : resolveSongCover(ref, song, catalogCover: meta?.cover);
     return Container(
-      width: 39,
-      height: 39,
+      width: 44,
+      height: 44,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: const Color(0xFF0E0F11),
@@ -152,8 +155,8 @@ class _VinylDisc extends ConsumerWidget {
       alignment: Alignment.center,
       child: (cover == null || cover.isEmpty)
           ? Container(
-              width: 26,
-              height: 26,
+              width: 29,
+              height: 29,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: t.surface3,
@@ -163,7 +166,7 @@ class _VinylDisc extends ConsumerWidget {
             )
           : UiV2Cover(
               source: cover,
-              size: 26,
+              size: 29,
               radius: 999,
               sourceId: song?.sourceId,
             ),
@@ -171,7 +174,7 @@ class _VinylDisc extends ConsumerWidget {
   }
 }
 
-/// 曲名滚动区：歌手 · 歌名 单行显示；超宽时循环滚动，左右边缘渐隐。
+/// 曲名滚动区：歌手 - 歌曲名 单行显示；超宽时循环滚动，左右边缘渐隐。
 class _MiniMarquee extends ConsumerWidget {
   const _MiniMarquee();
 
@@ -181,8 +184,8 @@ class _MiniMarquee extends ConsumerWidget {
     final song = ref.watch(currentSongProvider);
     final title = song?.title ?? '未在播放';
     final artist = song?.artist.trim() ?? '';
-    // 有歌手时拼成「歌手 · 歌名」，否则只显示歌名/占位。
-    final text = artist.isEmpty ? title : '$artist · $title';
+    // 有歌手时拼成「歌手 - 歌曲名」，否则只显示歌名/占位。
+    final text = artist.isEmpty ? title : '$artist - $title';
     return Align(
       alignment: Alignment.centerLeft,
       child: _ScrollingText(
@@ -320,7 +323,7 @@ class _ScrollingTextState extends State<_ScrollingText>
   }
 }
 
-/// 进度环 + 播放三角（外径 21，线宽 1.6）
+/// 进度环 + 播放三角（外径 23.5，线宽 1.6）
 class _MiniPlayRing extends ConsumerWidget {
   final bool hasTrack;
   const _MiniPlayRing({required this.hasTrack});
@@ -343,13 +346,13 @@ class _MiniPlayRing extends ConsumerWidget {
       child: Opacity(
         opacity: hasTrack ? 1 : 0.4,
         child: SizedBox(
-          width: 21,
-          height: 21,
+          width: 23.5,
+          height: 23.5,
           child: Stack(
             alignment: Alignment.center,
             children: [
               CustomPaint(
-                size: const Size(21, 21),
+                size: const Size(23.5, 23.5),
                 painter: _RingPainter(
                   ratio: ratio,
                   track: t.surface3,
@@ -358,7 +361,7 @@ class _MiniPlayRing extends ConsumerWidget {
               ),
               UiV2Icon(
                 playing ? UiV2Icons.pause : UiV2Icons.play,
-                size: 9,
+                size: 7,
                 color: t.text,
               ),
             ],
