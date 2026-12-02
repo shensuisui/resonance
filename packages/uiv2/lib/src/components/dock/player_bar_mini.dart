@@ -11,11 +11,12 @@ import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../providers/providers.dart';
 import '../captcha_sheet.dart';
+import 'dock_style.dart';
 import '../now_playing_flow.dart';
 import '../rows.dart';
 import '../sheets.dart';
 
-/// 迷你播放条：高 42、四角统一圆角 21；黑胶唱片 39（奶白 26）；进度环 21 / 线宽 1.6 / 三角 9；
+/// 迷你播放条：高 45、四角统一圆角 22.5；黑胶唱片 39（奶白 26）；进度环 21 / 线宽 1.6 / 三角 9；
 /// 队列按钮 17，两按钮间距 20，右侧留白 20。
 class UiV2MiniPlayerBar extends ConsumerWidget {
   /// 布局档位（保留统一签名；迷你条仅窄屏使用）
@@ -96,12 +97,13 @@ class UiV2MiniPlayerBar extends ConsumerWidget {
             }
           : null,
       child: Container(
-        height: 42,
+        height: uiV2DockPlayerHeight(UiV2DockStyle.mini),
         padding: const EdgeInsets.only(right: 20),
         decoration: BoxDecoration(
           color: t.surface2.withValues(alpha: 0.92),
           border: Border.all(color: t.line),
-          borderRadius: BorderRadius.circular(21),
+          borderRadius:
+              BorderRadius.circular(uiV2DockBarRadius(UiV2DockStyle.mini)),
           boxShadow: t.shadow2,
         ),
         child: Row(
@@ -169,7 +171,7 @@ class _VinylDisc extends ConsumerWidget {
   }
 }
 
-/// 曲名滚动区（单行裁切）
+/// 曲名滚动区：歌手 · 歌名 单行显示；超宽时循环滚动，左右边缘渐隐。
 class _MiniMarquee extends ConsumerWidget {
   const _MiniMarquee();
 
@@ -177,14 +179,143 @@ class _MiniMarquee extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = UiV2Theme.of(context);
     final song = ref.watch(currentSongProvider);
+    final title = song?.title ?? '未在播放';
+    final artist = song?.artist.trim() ?? '';
+    // 有歌手时拼成「歌手 · 歌名」，否则只显示歌名/占位。
+    final text = artist.isEmpty ? title : '$artist · $title';
     return Align(
       alignment: Alignment.centerLeft,
-      child: Text(
-        song?.title ?? '未在播放',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      child: _ScrollingText(
+        text: text,
         style: UiV2Text.trackTitle.copyWith(fontSize: 13, color: t.textDim),
       ),
+    );
+  }
+}
+
+/// 单行文字：放得下时静态显示；放不下时循环滚动，两端做轻微渐隐。
+///
+/// 滚动速度约 32px/s，并夹在 3–20 秒一圈之间，避免极长/极短文本速度突变。
+class _ScrollingText extends StatefulWidget {
+  const _ScrollingText({required this.text, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  State<_ScrollingText> createState() => _ScrollingTextState();
+}
+
+class _ScrollingTextState extends State<_ScrollingText>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _controller;
+
+  /// 两段文本之间的空隙（循环时用来分隔首尾）。
+  static const double _gap = 48;
+
+  /// 目标滚动速度（逻辑像素 / 秒）。
+  static const double _speed = 32;
+
+  double _measure(String text, TextStyle style, TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    return painter.width;
+  }
+
+  void _ensureController(Duration duration) {
+    final c = _controller ??= AnimationController(vsync: this, duration: duration);
+    if (c.duration != duration) c.duration = duration;
+    if (!c.isAnimating) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !(c.isAnimating)) c.repeat();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  /// 左右各约 6% 的透明渐隐，中间保持不透明。
+  Widget _faded(Widget child) => ShaderMask(
+        shaderCallback: (rect) => const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            Color(0x00000000),
+            Color(0xFF000000),
+            Color(0xFF000000),
+            Color(0x00000000),
+          ],
+          stops: [0.0, 0.06, 0.94, 1.0],
+        ).createShader(rect),
+        blendMode: BlendMode.dstIn,
+        child: child,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth;
+        final scaler = MediaQuery.textScalerOf(context);
+        final textW = _measure(widget.text, widget.style, scaler);
+        // 留 16px 安全余量：TextPainter 实测宽度可能比真正绘制略窄（字体回退/字形微调），
+        // 贴近边界时容易把末字裁掉，宁可让它滚动。
+        if (textW <= maxW - 16 || maxW <= 0) {
+          final c = _controller;
+          if (c != null && c.isAnimating) c.stop();
+          // 放得下时直接整段显示，不做渐隐，避免遮住末尾文字。
+          return Text(
+            widget.text,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.clip,
+            style: widget.style,
+          );
+        }
+        final distance = textW + _gap;
+        final ms = (distance / _speed * 1000).round().clamp(3000, 20000);
+        _ensureController(Duration(milliseconds: ms));
+        final controller = _controller!;
+        return ClipRect(
+          child: _faded(
+            AnimatedBuilder(
+              animation: controller,
+              builder: (context, _) {
+                final dx = -controller.value * distance;
+                return OverflowBox(
+                  alignment: Alignment.centerLeft,
+                  maxWidth: double.infinity,
+                  child: Transform.translate(
+                    offset: Offset(dx, 0),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(widget.text,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: widget.style),
+                        const SizedBox(width: _gap),
+                        Text(widget.text,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: widget.style),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 }

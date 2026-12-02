@@ -39,7 +39,7 @@ enum UiV2DockStyle {
 double uiV2DockPlayerHeight(UiV2DockStyle style) => switch (style) {
       UiV2DockStyle.classic => 64,
       UiV2DockStyle.capsule => 55,
-      UiV2DockStyle.mini => 42,
+      UiV2DockStyle.mini => 45,
     };
 
 /// 播放条自身的圆角（克隆到播放页时的起始圆角）。
@@ -49,14 +49,14 @@ double uiV2DockPlayerHeight(UiV2DockStyle style) => switch (style) {
 double uiV2DockBarRadius(UiV2DockStyle style) => switch (style) {
       UiV2DockStyle.classic => 0,
       UiV2DockStyle.capsule => 22,
-      UiV2DockStyle.mini => 21,
+      UiV2DockStyle.mini => 22.5,
     };
 
 /// Tab 区高度（不含底部安全区）。
 double uiV2DockTabHeight(UiV2DockStyle style) => switch (style) {
       UiV2DockStyle.classic => 60,
       UiV2DockStyle.capsule => 82,
-      UiV2DockStyle.mini => 44,
+      UiV2DockStyle.mini => 54,
     };
 
 /// 播放条与 Tab 之间的间距。

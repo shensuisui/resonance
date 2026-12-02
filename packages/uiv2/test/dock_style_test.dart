@@ -27,16 +27,16 @@ void main() {
   });
 
   group('尺寸口径', () {
-    test('播放条高度：经典 64 / 胶囊 55 / 迷你 42', () {
+    test('播放条高度：经典 64 / 胶囊 55 / 迷你 45（对齐网易云参考）', () {
       expect(uiV2DockPlayerHeight(UiV2DockStyle.classic), 64);
       expect(uiV2DockPlayerHeight(UiV2DockStyle.capsule), 55);
-      expect(uiV2DockPlayerHeight(UiV2DockStyle.mini), 42);
+      expect(uiV2DockPlayerHeight(UiV2DockStyle.mini), 45);
     });
 
-    test('Tab 高度：经典 60 / 胶囊 82 / 迷你 44', () {
+    test('Tab 高度：经典 60 / 胶囊 82 / 迷你 54（对齐网易云参考）', () {
       expect(uiV2DockTabHeight(UiV2DockStyle.classic), 60);
       expect(uiV2DockTabHeight(UiV2DockStyle.capsule), 82);
-      expect(uiV2DockTabHeight(UiV2DockStyle.mini), 44);
+      expect(uiV2DockTabHeight(UiV2DockStyle.mini), 54);
     });
 
     test('播放条与 Tab 间距：经典 0 / 胶囊 10 / 迷你 0（文字 Tab 贴条）', () {
@@ -68,11 +68,11 @@ void main() {
             wide: false, showTab: true, bottomInset: 0),
         163,
       );
-      // 迷你：42 + 44 + 0 + 16 = 102
+      // 迷你：45 + 54 + 0 + 16 = 115
       expect(
         uiV2ToastBottomOffset(UiV2DockStyle.mini,
             wide: false, showTab: true, bottomInset: 0),
-        102,
+        115,
       );
       // 无 Tab 时不加 Tab 与间距
       expect(

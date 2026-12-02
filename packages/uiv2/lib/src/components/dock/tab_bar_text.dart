@@ -10,7 +10,7 @@ import '../../design/typography.dart';
 import '../../router.dart';
 import 'dock_style.dart';
 
-/// 纯文字 Tab：4 项，字号 13；选中白色加粗，未选中 textMute；无卡片无图标。
+/// 纯文字 Tab：4 项，字号 15；选中白色加粗，未选中 textMute；无卡片无图标。
 class UiV2TextTabBar extends ConsumerWidget {
   /// 构造纯文字 Tab
   const UiV2TextTabBar({super.key});
@@ -23,7 +23,8 @@ class UiV2TextTabBar extends ConsumerWidget {
     return SizedBox(
       height: uiV2DockTabHeight(UiV2DockStyle.mini),
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        // 上下留白把文字摆在 54 高 Tab 区的中偏下：顶部 18、底部 13。
+        padding: const EdgeInsets.only(top: 18, bottom: 13),
         child: Row(
           children: [
             for (final dest in kTabDestinations)
@@ -40,7 +41,7 @@ class UiV2TextTabBar extends ConsumerWidget {
                       child: Text(
                         dest.label,
                         style: UiV2Text.tabLabel.copyWith(
-                          fontSize: 13,
+                          fontSize: 15,
                           color: active == dest.route ? t.text : t.textMute,
                           fontWeight: active == dest.route
                               ? FontWeight.w700

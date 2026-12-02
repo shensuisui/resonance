@@ -1,7 +1,7 @@
 /// 迷你唱片方案的底部布局回归测试。
 ///
 /// 锁定三件事（用户六条缺陷中的 ④⑤⑥）：
-///   * 迷你播放条四角统一 21；
+///   * 迷你播放条四角统一 22.5；
 ///   * 纯文字 Tab 通栏到屏边、直角、不透明 t.surface、贴底并含底部安全区、
 ///     与播放条之间无间距；
 ///   * 底部留白：一级页（含 Tab）播放条贴 Tab，二级页（无 Tab）播放条只留安全区。
@@ -83,7 +83,7 @@ List<Override> _overrides(InMemoryDatabaseProvider db) => [
     ];
 
 void main() {
-  testWidgets('迷你播放条四角统一 21', (tester) async {
+  testWidgets('迷你播放条四角统一 22.5', (tester) async {
     tester.view.physicalSize = const Size(444, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -107,7 +107,7 @@ void main() {
       find.descendant(of: find.byWidget(bar), matching: find.byType(Container)).first,
     );
     final decoration = container.decoration as BoxDecoration;
-    expect(decoration.borderRadius, BorderRadius.circular(21));
+    expect(decoration.borderRadius, BorderRadius.circular(22.5));
   });
 
   testWidgets('迷你文字 Tab 通栏贴底、不透明、与条无间距', (tester) async {
