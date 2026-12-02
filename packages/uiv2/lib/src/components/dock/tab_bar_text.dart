@@ -8,6 +8,7 @@ import '../../design/motion.dart';
 import '../../design/tokens.dart';
 import '../../design/typography.dart';
 import '../../router.dart';
+import 'dock_style.dart';
 
 /// 纯文字 Tab：4 项，字号 13；选中白色加粗，未选中 textMute；无卡片无图标。
 class UiV2TextTabBar extends ConsumerWidget {
@@ -20,35 +21,38 @@ class UiV2TextTabBar extends ConsumerWidget {
     final nav = ref.watch(navProvider);
     final active = activeBranch(nav, wide: false);
     return SizedBox(
-      height: 44,
-      child: Row(
-        children: [
-          for (final dest in kTabDestinations)
-            Expanded(
-              child: Semantics(
-                label: dest.label,
-                selected: active == dest.route,
-                button: true,
-                child: UiV2Pressable(
-                  key: ValueKey('tab_' + dest.route),
-                  onTap: () => ref.read(navProvider.notifier).go(dest.route),
-                  radius: UiV2Radii.brSm,
-                  child: Center(
-                    child: Text(
-                      dest.label,
-                      style: UiV2Text.tabLabel.copyWith(
-                        fontSize: 13,
-                        color: active == dest.route ? t.text : t.textMute,
-                        fontWeight: active == dest.route
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+      height: uiV2DockTabHeight(UiV2DockStyle.mini),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          children: [
+            for (final dest in kTabDestinations)
+              Expanded(
+                child: Semantics(
+                  label: dest.label,
+                  selected: active == dest.route,
+                  button: true,
+                  child: UiV2Pressable(
+                    key: ValueKey('tab_' + dest.route),
+                    onTap: () => ref.read(navProvider.notifier).go(dest.route),
+                    radius: UiV2Radii.brSm,
+                    child: Center(
+                      child: Text(
+                        dest.label,
+                        style: UiV2Text.tabLabel.copyWith(
+                          fontSize: 13,
+                          color: active == dest.route ? t.text : t.textMute,
+                          fontWeight: active == dest.route
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
