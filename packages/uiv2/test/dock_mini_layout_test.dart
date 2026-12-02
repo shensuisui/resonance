@@ -108,6 +108,26 @@ void main() {
     );
     final decoration = container.decoration as BoxDecoration;
     expect(decoration.borderRadius, BorderRadius.circular(22.5));
+    // 对齐参考图：播放条无描边，且背景为不透明（配合底部蒙层遮住列表内容）。
+    expect(decoration.border, isNull);
+    expect(decoration.color?.a, 1.0);
+
+    // 文字滚动区与播放按钮之间留有 12 的间距，避免长标题贴到按钮上。
+    final gap = tester.widgetList<SizedBox>(find.descendant(
+      of: find.byWidget(bar),
+      matching: find.byType(SizedBox),
+    )).where((s) => s.width == 12);
+    expect(gap.length, 1);
+
+    // 底部蒙层：迷你方案在播放条顶边以上有 32 的渐隐层。
+    final scrim = tester
+        .widgetList<CustomPaint>(find.descendant(
+          of: find.byType(UiV2BottomDock),
+          matching: find.byType(CustomPaint),
+        ))
+        .where((p) => p.painter.runtimeType.toString().contains('DockScrimPainter'));
+    expect(scrim.length, 1);
+    expect((scrim.first.painter as dynamic).fadeHeight, 32);
   });
 
   testWidgets('迷你文字 Tab 通栏贴底、不透明、与条无间距', (tester) async {

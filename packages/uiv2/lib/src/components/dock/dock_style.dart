@@ -52,6 +52,16 @@ double uiV2DockBarRadius(UiV2DockStyle style) => switch (style) {
       UiV2DockStyle.mini => 22.5,
     };
 
+/// 底部蒙层：Tab 底色向上渐隐的高度（播放条顶边以上）。
+///
+/// 迷你方案在播放条四周加一层「Tab 底色 → 透明」的竖向渐变，避免列表内容
+/// 从播放条两侧或上方透出；经典/胶囊方案暂不启用。
+double uiV2DockScrimHeight(UiV2DockStyle style) => switch (style) {
+      UiV2DockStyle.classic => 0,
+      UiV2DockStyle.capsule => 0,
+      UiV2DockStyle.mini => 32,
+    };
+
 /// Tab 区高度（不含底部安全区）。
 double uiV2DockTabHeight(UiV2DockStyle style) => switch (style) {
       UiV2DockStyle.classic => 60,

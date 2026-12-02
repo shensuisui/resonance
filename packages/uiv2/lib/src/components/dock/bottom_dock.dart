@@ -125,42 +125,50 @@ class UiV2BottomDock extends ConsumerWidget {
     }
 
     final t = UiV2Theme.of(context);
-    final player = _FadingPlayer(
-      child: uiV2DockPlayer(
-        style,
-        wide: false,
-        tablet: false,
-        applyBottomSafeArea: false,
-      ),
+    final playerRaw = uiV2DockPlayer(
+      style,
+      wide: false,
+      tablet: false,
+      applyBottomSafeArea: false,
     );
+    final player = _FadingPlayer(child: playerRaw);
 
     // 迷你方案：播放条左右留 15；纯文字 Tab 通栏到屏边、直角、不透明并贴底
     // （含底部安全区），条与 Tab 之间无间距。
     if (style == UiV2DockStyle.mini) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: EdgeInsets.only(
-              left: 15,
-              right: 15,
-              bottom: showTab ? 0 : bottomInset,
-            ),
-            child: player,
-          ),
-          if (showTab)
-            _PushedTab(
-              travel: uiV2DockTabHeight(style) + bottomInset,
-              child: Container(
-                color: t.surface,
-                padding: EdgeInsets.only(bottom: bottomInset),
-                child: SizedBox(
-                  height: uiV2DockTabHeight(style),
-                  child: uiV2DockTabBar(style),
+      final fv = ref.watch(nowPlayingFlowProvider).value;
+      final fade = 1 - ((fv - 0.10) / 0.25).clamp(0.0, 1.0);
+      return Opacity(
+        opacity: fade,
+        child: _DockScrim(
+          height: uiV2DockScrimHeight(style),
+          color: t.surface,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: EdgeInsets.only(
+                  left: 15,
+                  right: 15,
+                  bottom: showTab ? 0 : bottomInset,
                 ),
+                child: playerRaw,
               ),
-            ),
-        ],
+              if (showTab)
+                _PushedTab(
+                  travel: uiV2DockTabHeight(style) + bottomInset,
+                  child: Container(
+                    color: t.surface,
+                    padding: EdgeInsets.only(bottom: bottomInset),
+                    child: SizedBox(
+                      height: uiV2DockTabHeight(style),
+                      child: uiV2DockTabBar(style),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       );
     }
 
@@ -186,6 +194,60 @@ class UiV2BottomDock extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// 底部蒙层：底部为 Tab 底色（不透明），向上渐隐到透明，避免列表内容从条四周透出。
+class _DockScrim extends StatelessWidget {
+  final double height;
+  final Color color;
+  final Widget child;
+
+  const _DockScrim({
+    required this.height,
+    required this.color,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: CustomPaint(
+            painter: _DockScrimPainter(color: color, fadeHeight: height),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+class _DockScrimPainter extends CustomPainter {
+  final Color color;
+  final double fadeHeight;
+
+  _DockScrimPainter({required this.color, required this.fadeHeight});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (fadeHeight <= 0 || size.height <= 0) {
+      canvas.drawRect(Offset.zero & size, Paint()..color = color);
+      return;
+    }
+    final stop = (fadeHeight / size.height).clamp(0.0, 1.0);
+    final shader = LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [color.withValues(alpha: 0), color, color],
+      stops: [0, stop, 1],
+    ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+  }
+
+  @override
+  bool shouldRepaint(_DockScrimPainter old) =>
+      old.color != color || old.fadeHeight != fadeHeight;
 }
 
 /// 播放页展开时淡出
