@@ -15,6 +15,12 @@ class NowPlayingFlow extends ChangeNotifier {
   /// 是否正在拖拽（拖拽期间不要让外部布尔状态把进度弹回）
   bool dragging = false;
 
+  /// 当前运动方向：true = 正在收起。
+  ///
+  /// 蒙层据此在「展开曲线 / 收起曲线」之间选峰值（收起更弱、更早淡出），
+  /// 只影响强度口径，不影响进度本身。
+  bool _closing = false;
+
   double _dragStart = 0;
   double _dragOffset = 0;
 
@@ -30,11 +36,20 @@ class NowPlayingFlow extends ChangeNotifier {
   /// 是否已展开
   bool get isOpen => value > 0.5;
 
+  /// 是否正朝收起方向运动（供蒙层选更弱的那条曲线）
+  bool get closing => _closing;
+
   /// 展开（velocity 为控制器单位/秒，可由手势速度换算）
-  void open({double velocity = 0}) => _animateTo(1, velocity: velocity);
+  void open({double velocity = 0}) {
+    _closing = false;
+    _animateTo(1, velocity: velocity);
+  }
 
   /// 收起
-  void close({double velocity = 0}) => _animateTo(0, velocity: velocity);
+  void close({double velocity = 0}) {
+    _closing = true;
+    _animateTo(0, velocity: velocity);
+  }
 
   void _animateTo(double target, {double velocity = 0}) {
     final c = _controller;
@@ -74,6 +89,8 @@ class NowPlayingFlow extends ChangeNotifier {
   void dragBy(double dy, double distance) {
     if (_controller == null || distance <= 0) return;
     _dragOffset += dy;
+    // 手指向下 = 收起方向（dy > 0）。方向只影响蒙层强度，不影响进度。
+    if (dy != 0) _closing = dy > 0;
     _controller!.value =
         (_dragStart + (-_dragOffset) / distance).clamp(0.0, 1.0);
   }

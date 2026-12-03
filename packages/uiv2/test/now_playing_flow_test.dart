@@ -44,4 +44,25 @@ void main() {
     flow.setValue(0);
     await tester.pump();
   });
+
+  testWidgets('方向状态：open/close 与拖拽方向都会更新 closing', (tester) async {
+    final flow = NowPlayingFlow();
+    flow.attach(const TestVSync());
+    addTearDown(flow.dispose);
+
+    // 蒙层靠这个方向值在「展开曲线 / 收起曲线」之间选，错了一侧就白改。
+    expect(flow.closing, isFalse, reason: '初始按展开方向');
+    flow.beginDrag();
+    flow.dragBy(-100, 550);
+    expect(flow.closing, isFalse, reason: '手指上滑 = 展开方向');
+    flow.dragBy(60, 550);
+    expect(flow.closing, isTrue, reason: '手指下滑 = 收起方向');
+    flow.open();
+    expect(flow.closing, isFalse, reason: 'open() 置展开方向');
+    flow.close();
+    expect(flow.closing, isTrue, reason: 'close() 置收起方向');
+    // 收尾：直接写值会停掉动画，否则测试结束时 ticker 还在跑会报错。
+    flow.setValue(0);
+    await tester.pump();
+  });
 }
