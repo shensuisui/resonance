@@ -5,6 +5,9 @@
 /// - 只搜索已启用的源
 /// - 禁用的源不参与搜索
 /// - eagerError: false 某源失败不影响其他源
+/// - 远程源（rule/plugin）套整体超时；本地源（local）不套
+
+import 'dart:async';
 
 import 'package:test/test.dart';
 import 'package:core/core.dart';
@@ -112,6 +115,53 @@ void main() {
       expect(manager.getSource('src_a'), isNull);
     });
   });
+
+  group('SourceManager 远程源整体超时', () {
+    late SourceManager manager;
+
+    setUp(() {
+      manager = SourceManager();
+      // 用最小预算（5s）跑超时用例，缩短测试耗时
+      SourceRuntimeConfig.setRemoteTimeout(const Duration(seconds: 5));
+    });
+
+    // 全局静态超时会跨用例残留，必须复位
+    tearDown(SourceRuntimeConfig.reset);
+
+    test('远程源搜索超时返回空结果，本地源慢返回不被掐断', () async {
+      // 本地源耗时 5.3s：已超过 5s 预算，若被误套超时就会被掐成空结果
+      manager.registerSource(_SlowSource(
+        'local_slow',
+        SourceType.local,
+        const Duration(milliseconds: 5300),
+      ));
+      // 远程源（rule）永不返回：模拟网络卡死
+      manager.registerSource(_HangingSource('remote_hang'));
+      manager.setSourceEnabled('local_slow', true);
+      manager.setSourceEnabled('remote_hang', true);
+
+      final results = await manager.searchAll(keyword: '慢');
+
+      // 本地源不受全局超时影响，照常拿到结果
+      final local = results.firstWhere((r) => r.sourceId == 'local_slow');
+      expect(local.songs, hasLength(1));
+      expect(local.songs.first.title, '慢歌');
+      // 远程源超时：沿用现有失败语义——搜索返回空结果而不是抛异常
+      final remote = results.firstWhere((r) => r.sourceId == 'remote_hang');
+      expect(remote.songs, isEmpty);
+    }, timeout: const Timeout(Duration(seconds: 30)));
+
+    test('远程源详情超时把 TimeoutException 抛给上层', () async {
+      manager.registerSource(_HangingSource('remote_hang'));
+      manager.setSourceEnabled('remote_hang', true);
+
+      // 详情/播放沿用现状：异常向上抛（不吞成空值）
+      await expectLater(
+        manager.getSongDetail('remote_hang', '1'),
+        throwsA(isA<TimeoutException>()),
+      );
+    }, timeout: const Timeout(Duration(seconds: 30)));
+  });
 }
 
 /// 测试用源——返回预设歌曲列表
@@ -200,6 +250,108 @@ class _ErrorSource extends MusicSource {
 
   @override
   Future<Lyrics?> getLyrics(String id) async => null;
+
+  @override
+  Future<Album?> getAlbum(String id) async => null;
+
+  @override
+  Future<Artist?> getArtist(String id) async => null;
+
+  @override
+  Future<Playlist?> getPlaylist(String id) async => null;
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<void> dispose() async {}
+}
+
+/// 测试用源——可配置类型与耗时
+///
+/// 用来验证「远程源套整体超时、本地源不套」：
+/// 同一个慢操作配上不同 [SourceType]，走的管理器分支不同。
+class _SlowSource extends MusicSource {
+  final String _id;
+  final SourceType _type;
+  final Duration _delay;
+
+  _SlowSource(this._id, this._type, this._delay);
+
+  @override
+  SourceInfo get sourceInfo =>
+      SourceInfo(id: _id, name: 'Slow Source', type: _type);
+
+  @override
+  Future<SearchResult> search({
+    String? keyword,
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    await Future<void>.delayed(_delay);
+    return SearchResult(
+      songs: [Song(id: '${_id}_1', sourceId: _id, title: '慢歌', artist: '手')],
+      sourceId: _id,
+    );
+  }
+
+  @override
+  Future<Song> getSongDetail(String id) async {
+    await Future<void>.delayed(_delay);
+    return Song(id: id, sourceId: _id, title: '慢歌', artist: '手');
+  }
+
+  @override
+  Future<String> getSongUrl(String id) async => 'http://example.com/$id';
+
+  @override
+  Future<Lyrics?> getLyrics(String id) async => null;
+
+  @override
+  Future<Album?> getAlbum(String id) async => null;
+
+  @override
+  Future<Artist?> getArtist(String id) async => null;
+
+  @override
+  Future<Playlist?> getPlaylist(String id) async => null;
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<void> dispose() async {}
+}
+
+/// 测试用源——搜索/详情永不完成（模拟远程源卡死）
+///
+/// 用永不完成的 Completer 而不是长延时：
+/// 这样能确定「返回」只可能来自整体超时，而不是底层自己先返回了。
+class _HangingSource extends MusicSource {
+  final String _id;
+
+  _HangingSource(this._id);
+
+  @override
+  SourceInfo get sourceInfo =>
+      SourceInfo(id: _id, name: 'Hanging Source', type: SourceType.rule);
+
+  @override
+  Future<SearchResult> search({
+    String? keyword,
+    int page = 1,
+    int pageSize = 20,
+  }) =>
+      Completer<SearchResult>().future;
+
+  @override
+  Future<Song> getSongDetail(String id) => Completer<Song>().future;
+
+  @override
+  Future<String> getSongUrl(String id) => Completer<String>().future;
+
+  @override
+  Future<Lyrics?> getLyrics(String id) => Completer<Lyrics?>().future;
 
   @override
   Future<Album?> getAlbum(String id) async => null;

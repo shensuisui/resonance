@@ -17,6 +17,16 @@ class JsPluginSource extends MusicSource {
   JsPluginSource(this._runtime, this._name, {String? id})
       : _id = id ?? _name.toLowerCase().replaceAll(' ', '_');
 
+  /// 在整体超时预算内执行一次操作
+  ///
+  /// 插件源恒为远程源（[SourceType.plugin]）；预算每次现读，
+  /// 修改全局超时后下一次操作立即生效（不需要重建运行时）。
+  /// 底层单请求超时由 JsRuntime 的 HttpClient / axios 各自跟随同一个全局值。
+  Future<T> _runRemote<T>(Future<T> Function() action) {
+    if (!SourceRuntimeConfig.isRemote(SourceType.plugin)) return action();
+    return SourceRuntimeConfig.runRemote(action);
+  }
+
   @override
   SourceInfo get sourceInfo => SourceInfo(
         id: _id,
@@ -30,60 +40,61 @@ class JsPluginSource extends MusicSource {
     required String keyword,
     int page = 1,
     int pageSize = 20,
-  }) async {
-    SourceLogBus.instance.emit(
-        _id, SourceLogLevel.info, '插件搜索', '开始搜索「$keyword」 page=$page');
-    final result = await _runtime.callPluginFunction(
-      "search('${_escapeJs(keyword)}', $page, 'music')",
-    );
-    // 缓存原始 musicItem，供 getSongUrl / getLyrics 使用
-    if (result != null) {
-      try {
-        final json = jsonDecode(result) as Map<String, dynamic>;
-        final data = json['data'] as List?;
-        if (data != null) {
-          for (final item in data) {
-            if (item is Map<String, dynamic>) {
-              final id = item['id']?.toString();
-              if (id != null) {
-                _itemCache[id] = jsonEncode(item);
+  }) =>
+      _runRemote(() async {
+        SourceLogBus.instance.emit(_id, SourceLogLevel.info, '插件搜索',
+            '开始搜索「$keyword」 page=$page');
+        final result = await _runtime.callPluginFunction(
+          "search('${_escapeJs(keyword)}', $page, 'music')",
+        );
+        // 缓存原始 musicItem，供 getSongUrl / getLyrics 使用
+        if (result != null) {
+          try {
+            final json = jsonDecode(result) as Map<String, dynamic>;
+            final data = json['data'] as List?;
+            if (data != null) {
+              for (final item in data) {
+                if (item is Map<String, dynamic>) {
+                  final id = item['id']?.toString();
+                  if (id != null) {
+                    _itemCache[id] = jsonEncode(item);
+                  }
+                }
               }
             }
+          } catch (e) {
+            SourceLogBus.instance.emit(
+              _id, SourceLogLevel.warn, '插件搜索',
+              '「$keyword」响应解析失败: $e\n响应片段: ${result.length > 200 ? result.substring(0, 200) : result}',
+            );
           }
         }
-      } catch (e) {
-        SourceLogBus.instance.emit(
-          _id, SourceLogLevel.warn, '插件搜索',
-          '「$keyword」响应解析失败: $e\n响应片段: ${result.length > 200 ? result.substring(0, 200) : result}',
+        return _parseSearchResult(result);
+      });
+
+  @override
+  Future<Song> getSongDetail(String id) => _runRemote(() async {
+        // 先搜索获取歌曲信息
+        final result = await _runtime.callPluginFunction(
+          "search('${_escapeJs(id)}', 1, 'music')",
         );
-      }
-    }
-    return _parseSearchResult(result);
-  }
+        final parsed = _parseSearchResult(result);
+        if (parsed.songs.isNotEmpty) {
+          return parsed.songs.first;
+        }
+        throw Exception('Song not found: $id');
+      });
 
   @override
-  Future<Song> getSongDetail(String id) async {
-    // 先搜索获取歌曲信息
-    final result = await _runtime.callPluginFunction(
-      "search('${_escapeJs(id)}', 1, 'music')",
-    );
-    final parsed = _parseSearchResult(result);
-    if (parsed.songs.isNotEmpty) {
-      return parsed.songs.first;
-    }
-    throw Exception('Song not found: $id');
-  }
+  Future<String> getSongUrl(String id) => _runRemote(() async {
+        // 优先使用缓存的原始 musicItem（避免重新搜索导致 songmid 不一致）
+        final cachedItem = _itemCache[id];
+        final itemJson = cachedItem != null
+            ? cachedItem
+            : jsonEncode({'id': id});
 
-  @override
-  Future<String> getSongUrl(String id) async {
-    // 优先使用缓存的原始 musicItem（避免重新搜索导致 songmid 不一致）
-    final cachedItem = _itemCache[id];
-    final itemJson = cachedItem != null
-        ? cachedItem
-        : jsonEncode({'id': id});
-
-    final result = await _runtime.callPluginFunction(
-      '''
+        final result = await _runtime.callPluginFunction(
+          '''
       (async function() {
         var item = $itemJson;
         if (typeof window.__plugin.getMediaSource === "function") {
@@ -93,38 +104,38 @@ class JsPluginSource extends MusicSource {
         return JSON.stringify({url: ""});
       })()
       ''',
-    );
-    if (result != null) {
-      try {
-        final json = jsonDecode(result) as Map<String, dynamic>;
-        final url = json['url'] as String? ?? '';
-        SourceLogBus.instance.emit(
-          _id, url.isEmpty ? SourceLogLevel.warn : SourceLogLevel.info,
-          '插件播放URL', 'id=$id ${url.isEmpty ? '未返回地址' : '成功'}');
-        return url;
-      } catch (e) {
-        SourceLogBus.instance.emit(
-          _id, SourceLogLevel.error, '插件播放URL',
-          'id=$id 响应解析失败: $e\n响应: $result',
         );
-      }
-    } else {
-      SourceLogBus.instance.emit(
-        _id, SourceLogLevel.error, '插件播放URL', 'id=$id 无响应（JS 执行失败）');
-    }
-    return '';
-  }
+        if (result != null) {
+          try {
+            final json = jsonDecode(result) as Map<String, dynamic>;
+            final url = json['url'] as String? ?? '';
+            SourceLogBus.instance.emit(
+                _id, url.isEmpty ? SourceLogLevel.warn : SourceLogLevel.info,
+                '插件播放URL', 'id=$id ${url.isEmpty ? '未返回地址' : '成功'}');
+            return url;
+          } catch (e) {
+            SourceLogBus.instance.emit(
+              _id, SourceLogLevel.error, '插件播放URL',
+              'id=$id 响应解析失败: $e\n响应: $result',
+            );
+          }
+        } else {
+          SourceLogBus.instance.emit(_id, SourceLogLevel.error, '插件播放URL',
+              'id=$id 无响应（JS 执行失败）');
+        }
+        return '';
+      });
 
   @override
-  Future<Lyrics?> getLyrics(String id) async {
-    // 优先使用缓存的原始 musicItem
-    final cachedItem = _itemCache[id];
-    final itemJson = cachedItem != null
-        ? cachedItem
-        : jsonEncode({'id': id});
+  Future<Lyrics?> getLyrics(String id) => _runRemote(() async {
+        // 优先使用缓存的原始 musicItem
+        final cachedItem = _itemCache[id];
+        final itemJson = cachedItem != null
+            ? cachedItem
+            : jsonEncode({'id': id});
 
-    final result = await _runtime.callPluginFunction(
-      '''
+        final result = await _runtime.callPluginFunction(
+          '''
       (async function() {
         var item = $itemJson;
         if (typeof window.__plugin.getLyric === "function") {
@@ -134,28 +145,28 @@ class JsPluginSource extends MusicSource {
         return JSON.stringify({lrc: "", trans: ""});
       })()
       ''',
-    );
-    if (result != null) {
-      try {
-        final json = jsonDecode(result) as Map<String, dynamic>;
-        final lrc = json['lrc'] as String?;
-        if (lrc != null && lrc.isNotEmpty) {
-          return Lyrics(songId: id, sourceId: _id, isLrc: lrc.contains('['));
-        }
-        SourceLogBus.instance.emit(
-          _id, SourceLogLevel.warn, '插件歌词', 'id=$id 返回空歌词');
-      } catch (e) {
-        SourceLogBus.instance.emit(
-          _id, SourceLogLevel.error, '插件歌词',
-          'id=$id 响应解析失败: $e\n响应: $result',
         );
-      }
-    } else {
-      SourceLogBus.instance.emit(
-        _id, SourceLogLevel.error, '插件歌词', 'id=$id 无响应（JS 执行失败）');
-    }
-    return null;
-  }
+        if (result != null) {
+          try {
+            final json = jsonDecode(result) as Map<String, dynamic>;
+            final lrc = json['lrc'] as String?;
+            if (lrc != null && lrc.isNotEmpty) {
+              return Lyrics(songId: id, sourceId: _id, isLrc: lrc.contains('['));
+            }
+            SourceLogBus.instance.emit(
+                _id, SourceLogLevel.warn, '插件歌词', 'id=$id 返回空歌词');
+          } catch (e) {
+            SourceLogBus.instance.emit(
+              _id, SourceLogLevel.error, '插件歌词',
+              'id=$id 响应解析失败: $e\n响应: $result',
+            );
+          }
+        } else {
+          SourceLogBus.instance.emit(_id, SourceLogLevel.error, '插件歌词',
+              'id=$id 无响应（JS 执行失败）');
+        }
+        return null;
+      });
 
   @override
   Future<Album?> getAlbum(String id) async => null;

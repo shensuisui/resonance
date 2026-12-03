@@ -26,7 +26,8 @@ class PluginDownloader {
   final HttpClient _httpClient;
 
   PluginDownloader({HttpClient? httpClient})
-      : _httpClient = httpClient ?? HttpClient(timeout: const Duration(seconds: 30));
+      // 不写死单请求超时：跟随全局远程源超时（SourceRuntimeConfig）
+      : _httpClient = httpClient ?? HttpClient();
 
   /// 从 URL 下载插件文件到本地路径
   Future<String?> downloadPlugin(String url, String savePath) async {
