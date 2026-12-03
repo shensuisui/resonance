@@ -32,7 +32,6 @@ import 'package:player/player.dart';
 
 import 'package:uiv2/uiv2.dart';
 import 'config/agent_debug_config.dart';
-import 'backup/backup_asset_source.dart';
 import 'permissions/notification_permission.dart';
 import 'car_lyrics/car_lyrics_service.dart';
 import 'file_pickers_impl.dart';
@@ -40,6 +39,7 @@ import 'sync/shell_sync_service.dart';
 import 'sync/sync_auto_runner.dart';
 import 'sync/wifi_gate.dart';
 import 'config/release_check_extensions.dart';
+import 'subscription_auto_runner.dart';
 import 'subscription_library.dart';
 import 'ua_overrides.dart';
 
@@ -317,6 +317,16 @@ Future<void> main() async {
   await subscriptions.load();
   gSubscriptions = subscriptions;
 
+  // 4.3.1 远程源执行超时：从 settings 读入 core 的全局运行时配置
+  final timeoutRaw = await gDatabaseProvider.settingsDao
+      .get(SubscriptionSettingsKeys.sourceTimeoutSeconds);
+  SourceRuntimeConfig.setRemoteTimeout(
+    Duration(
+      seconds: int.tryParse(timeoutRaw ?? '') ??
+          SubscriptionSettingsKeys.defaultTimeoutSeconds,
+    ),
+  );
+
   // 4.4 文件交互：选择/保存文件，以及 Android「用回响打开 .json」的事件源
   gFilePickers = ShellFilePickers();
   gFilePickers.start();
@@ -327,12 +337,24 @@ Future<void> main() async {
     settings: gDatabaseProvider.settingsDao,
   );
   gSyncRunner = SyncAutoRunner(host: gSyncService, isOnWifi: isOnWifi);
+  // 同步把 settings 拉回来后：刷新超时配置 + 热重载订阅（不重启）
+  gSyncService.onApplied = _reloadRuntimeSettings;
   unawaited(gSyncRunner.start());
-  WidgetsBinding.instance.addObserver(_SyncLifecycleObserver(gSyncRunner));
 
-  // 4.9 备份资产来源（订阅/规则/插件）
-  final backupAssets = ShellBackupAssetSource(
-    (await getApplicationSupportDirectory()).path,
+  // 4.6 订阅自动检查：只发现更新，从不自动应用
+  gSubscriptionRunner = SubscriptionAutoRunner(
+    settings: gDatabaseProvider.settingsDao,
+    check: () async {
+      final subs = gSubscriptions;
+      if (subs != null) await subs.checkAll();
+    },
+  );
+  unawaited(gSubscriptionRunner!.start());
+  WidgetsBinding.instance.addObserver(
+    _AppLifecycleObserver(
+      sync: gSyncRunner,
+      subscriptions: gSubscriptionRunner!,
+    ),
   );
 
   // 5. 启动应用：手动建 ProviderContainer，便于 driver 钩子直接操作状态
@@ -345,7 +367,6 @@ Future<void> main() async {
     downloadManagerProvider.overrideWith((ref) => gDownloadManager),
     audioCacheProvider.overrideWith((ref) => gAudioCache),
     filePickersProvider.overrideWith((ref) => gFilePickers),
-    backupAssetSourceProvider.overrideWith((ref) => backupAssets),
     subscriptionHostProvider.overrideWith((ref) => gSubscriptions!.host),
     syncServiceProvider.overrideWith((ref) => gSyncService),
   ]);
@@ -399,6 +420,9 @@ ProviderContainer? gContainer;
 
 /// 订阅库（订阅页宿主；启动时装配，driver/调试可读）
 SubscriptionLibrary? gSubscriptions;
+
+/// 订阅自动检查运行器（前台定时；只检查不应用）
+SubscriptionAutoRunner? gSubscriptionRunner;
 
 /// Flutter Driver 命令处理器 —— 只服务于 UI 自动化（截图 / 巡检）。
 ///
@@ -1000,18 +1024,34 @@ class ResonanceApp extends ConsumerWidget {
 }
 
 
-/// 回前台时补一次自动同步（仅该职责，不抢焦点）
-class _SyncLifecycleObserver with WidgetsBindingObserver {
-  final SyncAutoRunner runner;
+/// 回前台时补一次自动同步与订阅检查（仅该职责，不抢焦点）
+class _AppLifecycleObserver with WidgetsBindingObserver {
+  final SyncAutoRunner sync;
+  final SubscriptionAutoRunner subscriptions;
 
-  _SyncLifecycleObserver(this.runner);
+  _AppLifecycleObserver({required this.sync, required this.subscriptions});
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(runner.onForeground());
+      unawaited(sync.onForeground());
+      unawaited(subscriptions.onForeground());
     }
   }
+}
+
+/// 同步把 settings 拉回后：刷新源超时配置 + 热重载订阅（不重启）
+Future<void> _reloadRuntimeSettings() async {
+  final dao = gDatabaseProvider.settingsDao;
+  final raw = await dao.get(SubscriptionSettingsKeys.sourceTimeoutSeconds);
+  SourceRuntimeConfig.setRemoteTimeout(
+    Duration(
+      seconds: int.tryParse(raw ?? '') ??
+          SubscriptionSettingsKeys.defaultTimeoutSeconds,
+    ),
+  );
+  final subs = gSubscriptions;
+  if (subs != null) await subs.load();
 }
 
 

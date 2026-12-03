@@ -135,6 +135,9 @@ class ShellSyncService implements SyncService, AutoSyncHost {
   final StreamController<void> _configChanged =
       StreamController<void>.broadcast();
 
+  /// 一次同步成功后的回调（壳工程用来热重载订阅、刷新源超时配置）
+  Future<void> Function()? onApplied;
+
   /// 构造
   ShellSyncService({
     required DatabaseProvider db,
@@ -194,6 +197,7 @@ class ShellSyncService implements SyncService, AutoSyncHost {
     } on Exception {
       // 设备数只是展示，失败不影响同步
     }
+    if (report.success) await onApplied?.call();
   }
 
   Future<String> get _supportDir async =>
@@ -212,7 +216,6 @@ class ShellSyncService implements SyncService, AutoSyncHost {
       state: wiring.stateStore(),
       deviceId: await wiring.ensureDeviceId(_settings),
       deviceName: await _deviceName(),
-      assetStore: wiring.assetStore(),
     );
   }
 
@@ -329,6 +332,7 @@ class ShellSyncService implements SyncService, AutoSyncHost {
     // 记录设备数（本地缓存，不发起额外网络）
     final latest = await _safeDeviceCount(engine);
     await _settings.set(SyncStatusCache.kDeviceCount, latest.toString());
+    await onApplied?.call();
     return const SyncActionResult.ok();
   }
 

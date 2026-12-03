@@ -52,9 +52,7 @@ String backupStatsSummary(Map<String, int> stats) {
 Future<void> exportAllBackup(BuildContext context, WidgetRef ref) async {
   final service = ref.read(backupServiceProvider);
   final pickers = ref.read(filePickersProvider);
-  final hasAssets = ref.read(backupAssetSourceProvider) != null;
-
-  final options = <String, bool>{'assets': false, 'device': false};
+  final options = <String, bool>{'device': false};
   await showUiV2Sheet(
     context,
     title: '导出全部数据',
@@ -64,15 +62,6 @@ Future<void> exportAllBackup(BuildContext context, WidgetRef ref) async {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            UiV2ListRow(
-              label: '包含资产文件',
-              hint: hasAssets ? '订阅 / 规则 / 插件（体积可能较大）' : '当前不可用',
-              trailing: UiV2Switch(
-                value: options['assets']!,
-                semanticLabel: '包含资产文件',
-                onChanged: hasAssets ? (v) => setState(() => options['assets'] = v) : null,
-              ),
-            ),
             UiV2ListRow(
               label: '包含设备本地设置',
               hint: '扫描目录 / 输出设备（仅同机恢复有意义）',
@@ -91,21 +80,18 @@ Future<void> exportAllBackup(BuildContext context, WidgetRef ref) async {
               onTap: () => Navigator.of(context).maybePop(),
             ),
             const SizedBox(height: UiV2Spacing.s2),
-            Text('备份为 .zip（backup.json + assets/）；不含账号凭据。',
+            Text('备份为 .zip（backup.json）；不含账号凭据。',
                 style: UiV2Text.hint.copyWith(color: t.textMute)),
           ],
         );
       },
     ),
   );
-  final includeAssets = options['assets'] == true;
   final includeDeviceSettings = options['device'] == true;
   final doc = await service.exportAll(
     includeDeviceSettings: includeDeviceSettings,
-    includeAssets: includeAssets,
   );
-  final assetBytes = includeAssets ? await service.readAssetBytes() : const <String, List<int>>{};
-  final bytes = BackupArchive.encode(doc, assets: assetBytes);
+  final bytes = BackupArchive.encode(doc);
 
   final saved = await pickers.saveBinaryFile(
     title: '导出全部数据',

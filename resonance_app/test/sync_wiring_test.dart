@@ -1,6 +1,6 @@
 /// 壳工程同步装配测试（不 mock 平台）
 ///
-/// 只测纯逻辑：设备 id 生成/复用、资产前缀白名单、状态目录位置。
+/// 只测纯逻辑：设备 id 生成/复用、状态目录位置。
 /// 凭据存储依赖真实 Keystore/Keychain，单测不触碰（真机阶段验证）。
 library;
 
@@ -34,16 +34,9 @@ void main() {
     expect(await wiring.deviceName(settings), '客厅电脑');
   });
 
-  test('状态与资产目录落在注入的私有目录下，且只同步白名单前缀', () {
+  test('状态目录落在注入的私有目录下', () {
     final wiring = SyncWiring(p.join('root', 'support'));
     final state = wiring.stateStore();
     expect(state.dir, p.join('root', 'support', 'sync'));
-
-    final assets = wiring.assetStore();
-    expect(assets.root, p.join('root', 'support'));
-    expect(
-      assets.prefixes,
-      containsAll(<String>['subscriptions/', 'rules/', 'plugins/']),
-    );
   });
 }

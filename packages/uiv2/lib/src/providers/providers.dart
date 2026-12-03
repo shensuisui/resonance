@@ -17,7 +17,11 @@ import 'package:core/core.dart';
 import 'package:portable/portable.dart';
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/widgets.dart'
-    show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
+    show
+        AppLifecycleState,
+        ChangeNotifier,
+        WidgetsBinding,
+        WidgetsBindingObserver;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -65,20 +69,12 @@ final filePickersProvider = Provider<FilePickers>(
   name: 'filePickersProvider',
 );
 
-/// 备份资产来源（壳工程 override；桌面/移动读取 subscriptions/rules/plugins）
-final backupAssetSourceProvider = Provider<BackupAssetSource?>(
-  (ref) => null,
-  name: 'backupAssetSourceProvider',
-);
-
 /// 整包备份服务（复用项目真实 DAO，不需要壳工程覆盖）
+///
+/// 订阅与源开关都走 settings 实体，不再有额外的文件资产分区。
 final backupServiceProvider = Provider<BackupService>((ref) {
   final db = ref.watch(appDatabaseProvider);
-  return BackupService(
-    db: db,
-    deviceId: 'local',
-    assetSource: ref.watch(backupAssetSourceProvider),
-  );
+  return BackupService(db: db, deviceId: 'local');
 }, name: 'backupServiceProvider');
 
 /// 最近一次备份的元信息（settings 的 last_backup 键）
@@ -3482,49 +3478,229 @@ final downloadActionsProvider = Provider<DownloadActions>(
   name: 'downloadActionsProvider',
 );
 
-// ==================== 插件与订阅（薄封装，壳工程注入实例） ====================
+// ==================== 订阅（薄封装，壳工程注入实例） ====================
 
-/// 插件/订阅管理的注入点
-///
-/// 具体实现由壳工程提供（file_picker / path_provider 这类平台能力不该被 UI 包直接依赖），
-/// 未注入时相关按钮会给出明确提示而不是静默失败。
-class PluginHost {
-  /// 选择并导入一个插件文件（返回导入后的源名，取消返回 null）
-  final Future<String?> Function() importPlugin;
+/// 订阅相关的设置键（壳工程与 UI 共用同一套字符串，避免各写一份）
+abstract final class SubscriptionSettingsKeys {
+  /// 远程源执行超时（秒，字符串整数）
+  static const String sourceTimeoutSeconds = 'source_timeout_s';
 
-  /// 列举已安装插件（名称 + 来源说明）
-  final Future<List<String>> Function() listPlugins;
+  /// 订阅自动检查间隔（'off' | '1h' | '6h' | '12h' | '24h'）
+  static const String checkInterval = 'subscription_check_interval';
 
-  /// 构造宿主
-  const PluginHost({required this.importPlugin, required this.listPlugins});
+  /// 超时预设档位（秒）
+  static const List<int> timeoutPresetSeconds = <int>[15, 30, 60, 90, 120];
+
+  /// 检查间隔预设（值 → 展示名）
+  static const Map<String, String> checkIntervalLabels = <String, String>{
+    'off': '关闭',
+    '1h': '1 小时',
+    '6h': '6 小时',
+    '12h': '12 小时',
+    '24h': '24 小时',
+  };
+
+  /// 默认超时（秒）
+  static const int defaultTimeoutSeconds = 30;
+
+  /// 默认检查间隔
+  static const String defaultCheckInterval = '6h';
 }
 
-/// 插件宿主 Provider（默认未注入）
-final pluginHostProvider = Provider<PluginHost?>((ref) => null, name: 'pluginHostProvider');
+/// 订阅展开出的单个源（只读展示）
+class SubscriptionSourceView {
+  /// 源 id
+  final String id;
 
-/// 订阅管理的注入点（与 ui 包的 SubscriptionLibrary 对应）
-class SubscriptionHost {
-  /// 当前订阅数量
-  final int Function() count;
+  /// 源名
+  final String name;
 
-  /// 添加订阅（返回是否成功）
-  final Future<bool> Function(String url, String type, String? alias) add;
+  /// 该源当前是否启用
+  final bool enabled;
+
+  /// 构造
+  const SubscriptionSourceView({
+    required this.id,
+    required this.name,
+    required this.enabled,
+  });
+}
+
+/// 一条订阅的展示模型
+class SubscriptionView {
+  /// 订阅地址
+  final String url;
+
+  /// 备注名（空字符串表示未填）
+  final String alias;
+
+  /// 类型：single / group
+  final String type;
+
+  /// 订阅级开关
+  final bool enabled;
+
+  /// 是否有待应用的更新
+  final bool hasUpdate;
+
+  /// 上次检查是否有部分规则失败
+  final bool partialFailure;
+
+  /// 上次检查的错误（null 表示无）
+  final String? lastError;
+
+  /// 上次检查时间（毫秒；null 表示从未检查）
+  final int? lastCheckedAt;
+
+  /// 展开出的源
+  final List<SubscriptionSourceView> sources;
+
+  /// 构造
+  const SubscriptionView({
+    required this.url,
+    required this.alias,
+    required this.type,
+    required this.enabled,
+    required this.hasUpdate,
+    required this.partialFailure,
+    required this.lastError,
+    required this.lastCheckedAt,
+    required this.sources,
+  });
+
+  /// 列表主标题：有备注名用备注名，否则用 URL
+  String get displayName => alias.isEmpty ? url : alias;
+
+  /// 类型展示名
+  String get typeLabel => type == 'group' ? '规则组' : '单规则';
+}
+
+/// 添加订阅的结果
+class SubscriptionAddResult {
+  /// 是否成功
+  final bool ok;
+
+  /// 失败原因（成功时为 null）
+  final String? error;
+
+  /// 成功展开的源数量
+  final int sourceCount;
+
+  /// 与其它来源冲突的 source.id
+  final List<String> conflicts;
+
+  /// 构造
+  const SubscriptionAddResult({
+    required this.ok,
+    this.error,
+    this.sourceCount = 0,
+    this.conflicts = const <String>[],
+  });
+}
+
+/// 一次「检查更新」的汇总
+class SubscriptionCheckReport {
+  /// 检查的订阅数
+  final int checked;
+
+  /// 发现更新的订阅数
+  final int updates;
+
+  /// 检查失败的订阅数
+  final int failed;
+
+  /// 构造
+  const SubscriptionCheckReport({
+    required this.checked,
+    required this.updates,
+    required this.failed,
+  });
+}
+
+/// 一次「应用更新」的汇总
+class SubscriptionApplyReport {
+  /// 成功应用的订阅数
+  final int applied;
+
+  /// 完全失败的订阅数
+  final int failed;
+
+  /// 部分失败的订阅数
+  final int partial;
+
+  /// 构造
+  const SubscriptionApplyReport({
+    required this.applied,
+    required this.failed,
+    required this.partial,
+  });
+}
+
+/// 订阅管理的注入点
+///
+/// uiv2 不直接依赖壳工程：订阅的持久化、展开、检查与应用全部由壳工程实现，
+/// UI 只通过本接口读写，并在 [notifyChanged] 后重建。
+class SubscriptionHost extends ChangeNotifier {
+  /// 当前全部订阅（按添加顺序）
+  final List<SubscriptionView> Function() list;
+
+  /// 是否存在待应用更新（用于入口红点）
+  final bool Function() hasUpdates;
+
+  /// 添加订阅
+  final Future<SubscriptionAddResult> Function(String url, String? alias) add;
 
   /// 删除订阅
   final Future<void> Function(String url) remove;
 
-  /// 检查全部订阅更新（返回 (成功数, 失败数)）
-  final Future<(int, int)> Function() checkAll;
+  /// 切换订阅级开关
+  final Future<void> Function(String url, bool enabled) setEnabled;
 
-  /// 构造宿主
-  const SubscriptionHost({
-    required this.count,
+  /// 检查全部订阅（只发现，不应用）
+  final Future<SubscriptionCheckReport> Function() checkAll;
+
+  /// 应用待更新；[url] 为 null 表示应用全部
+  final Future<SubscriptionApplyReport> Function(String? url) apply;
+
+  /// 构造
+  SubscriptionHost({
+    required this.list,
+    required this.hasUpdates,
     required this.add,
     required this.remove,
+    required this.setEnabled,
     required this.checkAll,
+    required this.apply,
   });
+
+  /// 壳工程在数据变化后调用，通知 UI 重建
+  void notifyChanged() => notifyListeners();
 }
 
 /// 订阅宿主 Provider（默认未注入）
 final subscriptionHostProvider =
     Provider<SubscriptionHost?>((ref) => null, name: 'subscriptionHostProvider');
+
+/// 远程源执行超时（秒，夹取 5–120）
+final sourceTimeoutProvider = FutureProvider<int>((ref) async {
+  final raw = await ref
+      .watch(settingsDaoProvider)
+      .get(SubscriptionSettingsKeys.sourceTimeoutSeconds);
+  final parsed =
+      int.tryParse(raw ?? '') ?? SubscriptionSettingsKeys.defaultTimeoutSeconds;
+  if (parsed < 5) return 5;
+  if (parsed > 120) return 120;
+  return parsed;
+}, name: 'sourceTimeoutProvider');
+
+/// 订阅自动检查间隔（'off' | '1h' | '6h' | '12h' | '24h'）
+final subscriptionCheckIntervalProvider = FutureProvider<String>((ref) async {
+  final raw = await ref
+      .watch(settingsDaoProvider)
+      .get(SubscriptionSettingsKeys.checkInterval);
+  if (raw == null ||
+      !SubscriptionSettingsKeys.checkIntervalLabels.containsKey(raw)) {
+    return SubscriptionSettingsKeys.defaultCheckInterval;
+  }
+  return raw;
+}, name: 'subscriptionCheckIntervalProvider');

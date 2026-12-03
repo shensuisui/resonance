@@ -32,6 +32,10 @@ class SettingsPage extends ConsumerWidget {
     final recentCount = ref.watch(recentProvider).length;
     final playlistCount = ref.watch(playlistsProvider).value?.length ?? 0;
     final localCount = ref.watch(localTracksProvider).length;
+    final sourceTimeout = ref.watch(sourceTimeoutProvider).value ??
+        SubscriptionSettingsKeys.defaultTimeoutSeconds;
+    final checkInterval = ref.watch(subscriptionCheckIntervalProvider).value ??
+        SubscriptionSettingsKeys.defaultCheckInterval;
 
     return PageShell(
       child: Column(
@@ -170,6 +174,44 @@ class SettingsPage extends ConsumerWidget {
                       onChanged: (v) =>
                           ref.read(volumeProvider.notifier).setVolume(v),
                     ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // ---------- 音乐源 ----------
+          UiV2Section(
+            title: '音乐源',
+            child: UiV2SettingGroup(
+              rows: [
+                UiV2ListRow(
+                  label: '源执行超时',
+                  hint: '规则/插件远程源每个操作（搜索/详情/播放地址/歌词/歌单）的上限；本地源不受限',
+                  trailing: UiV2GhostMini(
+                    label: sourceTimeout.toString() + ' 秒',
+                    onTap: () =>
+                        _pickSourceTimeout(context, ref, sourceTimeout),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // ---------- 订阅 ----------
+          UiV2Section(
+            title: '订阅',
+            child: UiV2SettingGroup(
+              rows: [
+                UiV2ListRow(
+                  label: '自动检查间隔',
+                  hint: '只检查是否有更新，不自动应用；关闭后启动时也不检查',
+                  trailing: UiV2GhostMini(
+                    label: SubscriptionSettingsKeys
+                            .checkIntervalLabels[checkInterval] ??
+                        checkInterval,
+                    onTap: () =>
+                        _pickCheckInterval(context, ref, checkInterval),
                   ),
                 ),
               ],
@@ -711,6 +753,117 @@ Widget _downloadSegRow(
         const SizedBox(height: 8),
         control,
       ],
+    ),
+  );
+}
+
+
+/// 选择远程源执行超时（档位）
+Future<void> _pickSourceTimeout(
+  BuildContext context,
+  WidgetRef ref,
+  int current,
+) {
+  return showUiV2Sheet(
+    context,
+    title: '源执行超时',
+    child: Builder(
+      builder: (sheetContext) {
+        final presets = SubscriptionSettingsKeys.timeoutPresetSeconds;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < presets.length; i++)
+              UiV2ListRow(
+                label: presets[i].toString() + ' 秒',
+                hint: presets[i] ==
+                        SubscriptionSettingsKeys.defaultTimeoutSeconds
+                    ? '默认'
+                    : null,
+                divider: i < presets.length - 1,
+                trailing: presets[i] == current
+                    ? const UiV2Badge(
+                        label: '当前',
+                        tone: UiV2BadgeTone.ok,
+                      )
+                    : null,
+                onTap: () async {
+                  await ref.read(settingsDaoProvider).set(
+                        SubscriptionSettingsKeys.sourceTimeoutSeconds,
+                        presets[i].toString(),
+                      );
+                  SourceRuntimeConfig.setRemoteTimeout(
+                    Duration(seconds: presets[i]),
+                  );
+                  ref.invalidate(sourceTimeoutProvider);
+                  if (sheetContext.mounted) {
+                    Navigator.of(sheetContext).maybePop();
+                  }
+                  if (context.mounted) {
+                    showUiV2Toast(
+                      context,
+                      '源执行超时：' + presets[i].toString() + ' 秒',
+                    );
+                  }
+                },
+              ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// 选择订阅自动检查间隔
+Future<void> _pickCheckInterval(
+  BuildContext context,
+  WidgetRef ref,
+  String current,
+) {
+  return showUiV2Sheet(
+    context,
+    title: '自动检查间隔',
+    child: Builder(
+      builder: (sheetContext) {
+        final entries =
+            SubscriptionSettingsKeys.checkIntervalLabels.entries.toList();
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < entries.length; i++)
+              UiV2ListRow(
+                label: entries[i].value,
+                hint: entries[i].key ==
+                        SubscriptionSettingsKeys.defaultCheckInterval
+                    ? '默认'
+                    : null,
+                divider: i < entries.length - 1,
+                trailing: entries[i].key == current
+                    ? const UiV2Badge(
+                        label: '当前',
+                        tone: UiV2BadgeTone.ok,
+                      )
+                    : null,
+                onTap: () async {
+                  await ref.read(settingsDaoProvider).set(
+                        SubscriptionSettingsKeys.checkInterval,
+                        entries[i].key,
+                      );
+                  ref.invalidate(subscriptionCheckIntervalProvider);
+                  if (sheetContext.mounted) {
+                    Navigator.of(sheetContext).maybePop();
+                  }
+                  if (context.mounted) {
+                    showUiV2Toast(
+                      context,
+                      '自动检查间隔：' + entries[i].value,
+                    );
+                  }
+                },
+              ),
+          ],
+        );
+      },
     ),
   );
 }

@@ -19,6 +19,9 @@ abstract final class PortableSettingsKeys {
     'last_queue',
     // 订阅列表（含规则内容，用户已确认默认随备份/同步）
     'subscriptions',
+    // 远程源执行超时（秒）与订阅检查间隔（只检查不应用）
+    'source_timeout_s',
+    'subscription_check_interval',
     'download_name_order',
     'download_cover_size',
     'download_cover_quality',
