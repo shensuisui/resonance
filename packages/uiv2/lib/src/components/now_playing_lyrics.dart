@@ -213,7 +213,7 @@ class _NowPlayingLyricsViewState extends ConsumerState<NowPlayingLyricsView> {
       selectionSnapDelay: const Duration(milliseconds: 260),
       // 松手5s后自动回播放行
       resumeDelay: const Duration(milliseconds: 5000),
-      resumeOnTap: true,
+      resumeOnTap: false,
       selectionBackgroundBuilder: (context, details) =>
           _selectionDecoration(context, details, colors),
       selectionForegroundBuilder: (context, details) =>
