@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/catalog.dart';
 import '../design/icons.dart';
 import '../design/network_image.dart';
+import '../design/now_playing_mask.dart';
 import '../design/tokens.dart';
 import '../design/typography.dart';
 import '../providers/providers.dart';
@@ -109,14 +110,29 @@ class _UiV2NowPlayingOverlayState extends ConsumerState<UiV2NowPlayingOverlay>
                   // 只靠 Positioned.height 会把底部 Tab/系统栏也一起模糊。
                   clipBehavior: Clip.hardEdge,
                   child: IgnorePointer(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(
-                        sigmaX: 18 * (1 - v),
-                        sigmaY: 18 * (1 - v),
-                      ),
-                      child: ColoredBox(
-                        color: Colors.black.withValues(alpha: 0.32 * (1 - v)),
-                      ),
+                    // 强度口径集中在 design/now_playing_mask.dart：
+                    // 0→15% 渐入、15%~85% 保持、85%→100% 淡出，收起更弱更早退。
+                    // 方向切换（拖到一半松手回弹）时开/收峰值差 40%，
+                    // 直接切会一帧内从 18 跳到 10.8，所以插 150ms 插值过渡。
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(end: _flow.closing ? 1 : 0),
+                      duration: const Duration(milliseconds: 150),
+                      curve: Curves.easeOut,
+                      builder: (context, closeBlend, _) {
+                        final mask = uiV2NowPlayingMaskVisual(
+                          v,
+                          closeBlend: closeBlend,
+                        );
+                        return BackdropFilter(
+                          filter: ImageFilter.blur(
+                            sigmaX: mask.sigma,
+                            sigmaY: mask.sigma,
+                          ),
+                          child: ColoredBox(
+                            color: Colors.black.withValues(alpha: mask.alpha),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ),
