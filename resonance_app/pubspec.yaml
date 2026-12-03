@@ -43,6 +43,8 @@ dependencies:
     path: ../packages/uiv2
   path: ^1.9.0
   path_provider: ^2.1.5
+  # 订阅规范化内容 hash（sha256）
+  crypto: ^3.0.7
   # 文件选择/保存（导入导出用）：桌面与移动端统一 API
   file_picker: 10.3.10
   # Flan：agent 驱动运行中 App 的调试层（元素枚举 / 手势 / 截图 / 日志 / 热重载）。

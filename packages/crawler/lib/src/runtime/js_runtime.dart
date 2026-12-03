@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
@@ -16,6 +17,9 @@ class JsRuntime {
   bool _initialized = false;
   bool _disposed = false;
   final Completer<void> _readyCompleter = Completer<void>();
+
+  /// 已同步到 JS 侧 axios 的超时（毫秒）；null 表示尚未同步
+  int? _syncedAxiosTimeoutMs;
 
   /// Dart 端 HTTP 客户端，用于替代 WebView 中的 fetch
   final HttpClient _httpClient;
@@ -167,6 +171,8 @@ class JsRuntime {
   /// - 复杂表达式：以 `(` 开头 → 不加前缀，直接执行
   Future<String?> callPluginFunction(String functionExpr) async {
     await _ensureInitialized();
+    // 每次操作前把全局超时同步给 JS 侧 axios，保证改设置后立即生效
+    await _syncAxiosTimeout();
 
     // 判断是否为复杂表达式（以 ( 开头），不加 window.__plugin. 前缀
     final trimmed = functionExpr.trimLeft();
@@ -191,7 +197,12 @@ class JsRuntime {
     ''');
 
     // 2. 轮询等待结果就绪
-    const maxAttempts = 60; // 最多等待 30 秒（60 * 500ms）
+    //
+    // 轮询上限跟随全局超时预算（多留 2 个轮询周期做结果回读）：
+    // 若比整体预算短，120s 的设置会被轮询提前掐成 30s，整体超时形同虚设；
+    // 若比整体预算长也没关系，外层 runRemote 会先抛 TimeoutException。
+    final maxAttempts =
+        (SourceRuntimeConfig.remoteTimeout.inMilliseconds / 500).ceil() + 2;
     for (var i = 0; i < maxAttempts; i++) {
       await Future.delayed(const Duration(milliseconds: 500));
       final ready = await _controller!.evaluateJavascript(
@@ -237,6 +248,24 @@ class JsRuntime {
 
   Future<void> _ensureInitialized() async {
     if (!_initialized) await init();
+  }
+
+  /// 把全局远程源超时同步到 JS 侧 axios 的 defaults.timeout
+  ///
+  /// 插件里常见写法是 `axios.get(url)` 不显式传 timeout，
+  /// 于是这个默认值就是它实际拿到的单请求预算。
+  /// 值没变时跳过 evaluateJavascript，避免每次操作都多一次 JS 调用。
+  Future<void> _syncAxiosTimeout() async {
+    final controller = _controller;
+    if (controller == null) return;
+    final ms = SourceRuntimeConfig.remoteTimeout.inMilliseconds;
+    if (_syncedAxiosTimeoutMs == ms) return;
+    await controller.evaluateJavascript(source: '''
+      if (typeof AxiosInstance !== "undefined" && AxiosInstance.defaults) {
+        AxiosInstance.defaults.timeout = $ms;
+      }
+    ''');
+    _syncedAxiosTimeoutMs = ms;
   }
 
   /// 将字符串转为 JS 字符串字面量（加引号，转义特殊字符）
@@ -413,8 +442,32 @@ function createAxiosInstance(defaultConfig) {
     var requestId = 'req_' + Date.now() + '_' + Math.random().toString(36).substring(2);
     var headers = Object.assign({}, defaultConfig && defaultConfig.headers, merged.headers);
     var data = serializeData(merged.data, headers);
+    // 单请求超时：显式传 timeout 时用传入值，否则用 defaults.timeout
+    // （Dart 端每次操作前会把 defaults.timeout 同步成全局远程源超时）
+    var timeoutMs = merged.timeout;
+    if (timeoutMs === undefined || timeoutMs === null) {
+      timeoutMs = (instance.defaults && instance.defaults.timeout) || 0;
+    }
     return new Promise(function(resolve, reject) {
-      __pendingHttpRequests[requestId] = { resolve: resolve, reject: reject };
+      var timer = null;
+      if (timeoutMs > 0) {
+        timer = setTimeout(function() {
+          if (__pendingHttpRequests[requestId]) {
+            delete __pendingHttpRequests[requestId];
+            reject(new Error('timeout of ' + timeoutMs + 'ms exceeded'));
+          }
+        }, timeoutMs);
+      }
+      __pendingHttpRequests[requestId] = {
+        resolve: function(res) {
+          if (timer) { clearTimeout(timer); timer = null; }
+          resolve(res);
+        },
+        reject: function(err) {
+          if (timer) { clearTimeout(timer); timer = null; }
+          reject(err);
+        }
+      };
       window.flutter_inappwebview.callHandler('httpRequest', {
         requestId: requestId,
         url: url,
@@ -453,7 +506,7 @@ function createAxiosInstance(defaultConfig) {
     request: { use: function() {} },
     response: { use: function() {} }
   };
-  instance.defaults = Object.assign({ timeout: 15000, headers: {} }, defaultConfig);
+  instance.defaults = Object.assign({ timeout: ${SourceRuntimeConfig.remoteTimeout.inMilliseconds}, headers: {} }, defaultConfig);
 
   return instance;
 }

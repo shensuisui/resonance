@@ -1,3 +1,4 @@
+import 'package:core/core.dart';
 import 'package:dio/dio.dart' as dio;
 
 /// HTTP 响应
@@ -65,20 +66,47 @@ class _CookieInterceptor extends dio.Interceptor {
 }
 
 /// HTTP 客户端封装
+///
+/// 单请求超时默认跟随 [SourceRuntimeConfig.remoteTimeout]：
+/// 未显式传 [timeout] 的实例在每次 [get]/[post] 前同步全局值，
+/// 保证「改全局超时 → 下一次请求立即生效」；
+/// 显式传了 [timeout] 的实例保持自己的固定值，不跟全局变
+/// （例如调用方有更严格的单请求预算）。
 class HttpClient {
   final dio.Dio _dio;
   final String? _baseUrl;
+
+  /// 显式指定的单请求超时；null 表示跟随全局
+  final Duration? _explicitTimeout;
+
   final _CookieInterceptor _cookieInterceptor = _CookieInterceptor();
 
   HttpClient({String? baseUrl, Duration? timeout})
       : _baseUrl = baseUrl,
+        _explicitTimeout = timeout,
         _dio = dio.Dio(dio.BaseOptions(
-          connectTimeout: timeout ?? const Duration(seconds: 15),
-          receiveTimeout: timeout ?? const Duration(seconds: 15),
+          connectTimeout: timeout ?? SourceRuntimeConfig.remoteTimeout,
+          receiveTimeout: timeout ?? SourceRuntimeConfig.remoteTimeout,
           validateStatus: (status) => status != null && status < 400,
         )) {
     // 挂载实例级 cookie interceptor，确保 cookie 跨请求持久化且实例间隔离
     _dio.interceptors.add(_cookieInterceptor);
+  }
+
+  /// 把全局超时同步到 Dio 的 connect/receive
+  ///
+  /// 显式传过 timeout 的实例不参与同步；未变化的重复写入也跳过，
+  /// 避免每次请求都无谓地改 BaseOptions。
+  void _syncGlobalTimeout() {
+    if (_explicitTimeout != null) return;
+    final budget = SourceRuntimeConfig.remoteTimeout;
+    final options = _dio.options;
+    if (options.connectTimeout == budget &&
+        options.receiveTimeout == budget) {
+      return;
+    }
+    options.connectTimeout = budget;
+    options.receiveTimeout = budget;
   }
 
   /// 清除缓存的 cookie（用于 preflight 缓存失效后重置认证状态）
@@ -92,6 +120,7 @@ class HttpClient {
     String responseType = 'json',
     bool followRedirects = true,
   }) async {
+    _syncGlobalTimeout();
     final fullUrl = _baseUrl != null ? '$_baseUrl$url' : url;
     final options = dio.Options(
       headers: headers,
@@ -122,6 +151,7 @@ class HttpClient {
     String responseType = 'json',
     bool followRedirects = true,
   }) async {
+    _syncGlobalTimeout();
     final fullUrl = _baseUrl != null ? '$_baseUrl$url' : url;
     final options = dio.Options(
       headers: headers,

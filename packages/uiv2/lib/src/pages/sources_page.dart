@@ -1,7 +1,7 @@
 /// 音乐源（原型 renderSources）：真实源列表来自 SourceManager，可启停与查看详情。
 ///
-/// 「导入插件文件」由壳工程注入的 [PluginHost] 完成（file_picker 这类平台能力
-/// 不该被 UI 包直接依赖）；未注入时明确提示，而不是静默失败。
+/// 源的来源只有三种：内置能力、随包规则/插件、HTTP 订阅展开；
+/// 运行时不再提供「导入插件文件」入口。
 library;
 
 import 'dart:async';
@@ -45,32 +45,17 @@ class SourcesPage extends ConsumerWidget {
           PageHead(
             title: '音乐源',
             sub: '${sources.length} 个源 · 已启用 $enabledCount 个 · 搜索与推荐只使用已启用的源',
-            action: UiV2Button(
-              label: '导入插件文件',
-              variant: UiV2ButtonVariant.soft,
-              onTap: () => _importPlugin(context, ref),
-            ),
           ),
           if (sources.isEmpty)
             UiV2Panel(
               child: UiV2Empty(
                 title: '还没有音乐源',
-                text: '可通过订阅或导入插件文件添加。',
+                text: '可通过订阅远程规则地址添加。',
                 icon: UiV2Icons.globe,
                 actions: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    UiV2Button(
-                      label: '导入插件文件',
-                      variant: UiV2ButtonVariant.soft,
-                      onTap: () => _importPlugin(context, ref),
-                    ),
-                    const SizedBox(width: UiV2Spacing.s3),
-                    UiV2Button(
-                      label: '管理订阅',
-                      variant: UiV2ButtonVariant.primary,
-                      onTap: () => ref.read(navProvider.notifier).go('subs'),
-                    ),
+                    const _ManageSubsButton(primary: true),
                   ],
                 ),
               ),
@@ -104,11 +89,7 @@ class SourcesPage extends ConsumerWidget {
                     style: UiV2Text.hint.copyWith(color: t.textDim),
                   ),
                   const SizedBox(height: UiV2Spacing.s3),
-                  UiV2Button(
-                    label: '管理订阅',
-                    variant: UiV2ButtonVariant.soft,
-                    onTap: () => ref.read(navProvider.notifier).go('subs'),
-                  ),
+                  const _ManageSubsButton(),
                 ],
               ),
             ),
@@ -165,27 +146,6 @@ class _SourceRow extends ConsumerWidget {
         },
       ),
     );
-  }
-}
-
-/// 选择并导入一个插件文件
-///
-/// 导入成功后让源列表失效，重新问一次 SourceManager —— 新源这时才出现在列表里。
-Future<void> _importPlugin(BuildContext context, WidgetRef ref) async {
-  final host = ref.read(pluginHostProvider);
-  if (host == null) {
-    showUiV2Toast(context, '未接入插件导入：插件文件需要由壳工程提供选择与解析能力');
-    return;
-  }
-  try {
-    final name = await host.importPlugin();
-    if (!context.mounted) return;
-    if (name == null || name.isEmpty) return; // 用户取消，不打扰
-    ref.invalidate(sourceListProvider);
-    showUiV2Toast(context, '已导入插件源「$name」');
-  } catch (error) {
-    if (!context.mounted) return;
-    showUiV2Toast(context, '导入失败：$error', info: true);
   }
 }
 
@@ -293,6 +253,52 @@ class _SourceDetailSheetState extends ConsumerState<_SourceDetailSheet> {
     return UiV2Badge(
       label: supported ? '支持' : '未知',
       tone: supported ? UiV2BadgeTone.accent : UiV2BadgeTone.plain,
+    );
+  }
+}
+
+
+/// 「管理订阅」入口：有订阅待更新时显示纯红点
+class _ManageSubsButton extends ConsumerWidget {
+  /// 是否主按钮
+  final bool primary;
+
+  /// 构造
+  const _ManageSubsButton({this.primary = false});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final host = ref.watch(subscriptionHostProvider);
+    final button = UiV2Button(
+      label: '管理订阅',
+      variant: primary ? UiV2ButtonVariant.primary : UiV2ButtonVariant.soft,
+      onTap: () => ref.read(navProvider.notifier).go('subs'),
+    );
+    if (host == null) return button;
+    return ListenableBuilder(
+      listenable: host,
+      builder: (context, _) {
+        final t = UiV2Theme.of(context);
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            button,
+            if (host.hasUpdates())
+              Positioned(
+                right: -3,
+                top: -3,
+                child: Container(
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    color: t.danger,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

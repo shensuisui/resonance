@@ -115,20 +115,9 @@ class SyncWiring {
   /// 构造
   const SyncWiring(this.supportDir);
 
-  /// 只同步这些子目录（订阅库 / 规则 / 插件）
-  static const List<String> assetPrefixes = <String>[
-    'subscriptions/',
-    'rules/',
-    'plugins/',
-  ];
-
   /// 基线/已知版本存储（supportDir/sync）
   FileSyncStateStore stateStore() =>
       FileSyncStateStore(p.join(supportDir, 'sync'));
-
-  /// 资产存储（按前缀白名单，避免把 DB/日志当资产）
-  DirectoryAssetStore assetStore() =>
-      DirectoryAssetStore(supportDir, prefixes: assetPrefixes);
 
   /// 设备 id：首次生成后存 settings（设备本地、不入云）
   Future<String> ensureDeviceId(SettingsDao settings) async {
@@ -179,6 +168,5 @@ Future<SyncEngine> buildSyncEngine({
     deviceId: await wiring.ensureDeviceId(settings),
     deviceName: await wiring.deviceName(settings),
     remoteRoot: remoteRoot,
-    assetStore: wiring.assetStore(),
   );
 }

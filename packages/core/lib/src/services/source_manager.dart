@@ -100,6 +100,19 @@ class SourceManager {
     return controller.stream;
   }
 
+  /// 执行一次源操作：远程源套整体超时，本地源直接执行
+  ///
+  /// 每次操作都现读 [SourceRuntimeConfig.remoteTimeout]，
+  /// 所以改了全局设置后下一次操作即生效，不需要重建源对象。
+  /// 超时抛出的 [TimeoutException] 由各调用点按原有语义处理
+  /// （搜索吞掉返回空结果，详情/播放/歌词继续向上抛）。
+  Future<T> _runSourceOp<T>(MusicSource source, Future<T> Function() action) {
+    if (!SourceRuntimeConfig.isRemote(source.sourceInfo.type)) {
+      return action();
+    }
+    return SourceRuntimeConfig.runRemote(action);
+  }
+
   /// 搜一个源（带日志与错误吞掉：单源失败只返回空结果，不影响其他源）
   Future<SearchResult> _searchOne(
     MusicSource s,
@@ -112,10 +125,13 @@ class SourceManager {
     SourceLogBus.instance.emit(
         sid, SourceLogLevel.info, '搜索', '开始搜索「$keyword」');
     try {
-      final r = await s.search(
-        keyword: keyword,
-        page: page,
-        pageSize: pageSize,
+      final r = await _runSourceOp(
+        s,
+        () => s.search(
+          keyword: keyword,
+          page: page,
+          pageSize: pageSize,
+        ),
       );
       SourceLogBus.instance.emit(
         sid,
@@ -143,7 +159,8 @@ class SourceManager {
     }
     final sw = Stopwatch()..start();
     try {
-      final song = await source.getSongDetail(songId);
+      final song =
+          await _runSourceOp(source, () => source.getSongDetail(songId));
       SourceLogBus.instance.emit(
         sourceId,
         SourceLogLevel.info,
@@ -186,8 +203,11 @@ class SourceManager {
     }
     final sw = Stopwatch()..start();
     try {
-      final info = await source.getPlayable(songId,
-          captchaCode: captchaCode, captchaKey: captchaKey);
+      final info = await _runSourceOp(
+        source,
+        () => source.getPlayable(songId,
+            captchaCode: captchaCode, captchaKey: captchaKey),
+      );
       SourceLogBus.instance.emit(
         sourceId,
         (info.url.isEmpty && !info.needsChallenge)
@@ -220,7 +240,8 @@ class SourceManager {
     if (source == null) throw Exception('Source not found: $sourceId');
     final sw = Stopwatch()..start();
     try {
-      final lyrics = await source.getLyrics(songId);
+      final lyrics =
+          await _runSourceOp(source, () => source.getLyrics(songId));
       SourceLogBus.instance.emit(
         sourceId,
         SourceLogLevel.info,
